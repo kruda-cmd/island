@@ -210,7 +210,7 @@ function phaseName(ph) {
   return { reg: 'Посадка на борт', intro: 'Легенда', pick1: 'Уламки: перше голосування', talk: 'Суперечка на березі', pick2: 'Уламки: остаточне рішення', reveal: 'Що ми беремо', sos: 'Сигнал SOS', win: 'Нас знайшли!' }[ph] || ph;
 }
 function fresh() {
-  return { gid: Math.random().toString(36).slice(2, 8), phase: 'reg', at: now(), sun: null, talkEnd: 0, v1: null, v2: null, taken: [],
+  return { gid: Math.random().toString(36).slice(2, 8), born: now(), phase: 'reg', at: now(), sun: null, talkEnd: 0, v1: null, v2: null, taken: [],
     solved: {}, by: {}, forced: {}, l1: null, l2: null, l3: null, l4: null, hint: null, qr: false,
     audio: { on: false, vol: FULL ? FULL.vol : 35 }, sosAt: 0, winAt: 0, seen: {} };
 }
@@ -400,8 +400,9 @@ function logOnce(k, sheet, row) {
 }
 function logAll() {
   const st = ST, g = st.gid; if (!g) return;
-  players().forEach(p => logOnce(g + ':p:' + p.id, 'Учасники', [stamp(), g, p.n, (FA[p.id] && FA[p.id].t) || '']));
-  players().forEach(p => { const fb = AC[p.id] && AC[p.id].fb; if (fb && fb.r) logOnce(g + ':fb:' + p.id, 'Відгуки', [stamp(), g, p.n, fb.r, fb.c || '']); });
+  const born = st.born || 0;   // після «Нової гри» старі учасники й відгуки ще можуть бути в пам'яті кілька мілісекунд
+  players().filter(p => p.t >= born).forEach(p => logOnce(g + ':p:' + p.id, 'Учасники', [stamp(), g, p.n, (FA[p.id] && FA[p.id].t) || '']));
+  players().forEach(p => { const fb = AC[p.id] && AC[p.id].fb; if (fb && fb.r && (+fb.t || 0) >= born) logOnce(g + ':fb:' + p.id, 'Відгуки', [stamp(), g, p.n, fb.r, fb.c || '']); });
   [1, 2, 3, 4].forEach(n => { if (st.solved[n]) logOnce(g + ':l:' + n, 'Журнал', [stamp(), g, 'Відчинено замок ' + n + ': ' + ((FULL.locks[n - 1] || {}).name || ''), st.forced[n] ? 'зарахувала ведуча' : st.by[n] ? 'першим відповів(-ла): ' + st.by[n] : 'разом']); });
   if (st.taken && st.taken.length && st.v2) logOnce(g + ':tk', 'Журнал', [stamp(), g, 'Предмети з уламків', st.taken.map(i => (FULL.items[i - 1] || {}).name).join(', ')]);
   if (st.winAt) logOnce(g + ':win', 'Журнал', [stamp(), g, 'Сигнал SOS прийнято', 'Час гри: ' + fmtT(st.winAt - ((st.sun && st.sun.start) || st.winAt)) + ', учасників: ' + players().length]);
