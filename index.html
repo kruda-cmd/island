@@ -111,6 +111,23 @@ h2{font-size:clamp(20px,2.4vw,42px);font-weight:800;line-height:1.15;text-shadow
 /* шторм */
 .storm{position:absolute;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(105deg,rgba(255,255,255,.0) 0 18px,rgba(200,220,255,.18) 18px 20px);animation:rain .35s linear infinite}
 .flash{position:absolute;inset:0;z-index:1;pointer-events:none;background:#fff;opacity:0;animation:flash 5s infinite}
+/* Шторм на весь екран: лайнер хитає, потім шлюпка на хвилях */
+.stormfx{position:absolute;inset:0;z-index:0;overflow:hidden;background:#05101c;pointer-events:none}
+.stormfx .s1,.stormfx .s2{position:absolute;inset:-5%;background-size:cover;background-position:center;will-change:transform}
+.stormfx .s1{animation:lurch 3.4s ease-in-out infinite,fadeout 2.5s ease forwards;animation-delay:0s,var(--d2)}
+.stormfx .s2{opacity:0;animation:fadein 2.5s ease forwards,boat 4.2s ease-in-out infinite;animation-delay:var(--d2),var(--d2)}
+.stormfx .dark{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 40%,rgba(2,8,20,.75) 100%),linear-gradient(180deg,rgba(2,8,20,.15),rgba(2,8,20,.55))}
+.stormfx .rain1,.stormfx .rain2{position:absolute;inset:-20%;background:repeating-linear-gradient(105deg,rgba(255,255,255,0) 0 22px,rgba(210,225,255,.2) 22px 24px)}
+.stormfx .rain1{animation:rain .3s linear infinite}
+.stormfx .rain2{background:repeating-linear-gradient(100deg,rgba(255,255,255,0) 0 37px,rgba(230,240,255,.18) 37px 38px);animation:rain2 .22s linear infinite}
+.stormfx .bolt{position:absolute;inset:0;background:radial-gradient(ellipse at 70% 10%,#fff 0,rgba(220,230,255,.85) 35%,rgba(180,200,255,.4) 70%);opacity:0}
+.stormfx .bolt.on{animation:bolt .9s ease-out}
+.stormfx.jolt .s1,.stormfx.jolt .s2{animation-play-state:running}
+.stormfx.jolt{animation:jolt .5s ease-out}
+.stormtxt{position:absolute;left:0;right:0;margin:0 auto;bottom:4vh;width:min(80vw,1300px);text-align:center;animation:rise 1.2s ease both;animation-delay:1.5s}
+.stormtxt h1{text-shadow:0 4px 24px rgba(0,0,0,.8)}
+.stormtxt .legend{margin:1vh auto 0;background:rgba(3,14,26,.72);backdrop-filter:blur(4px)}
+body.withcrew .stormtxt{bottom:12vh}
 /* криза */
 .crisis{position:absolute;z-index:6;inset:0;background:radial-gradient(circle at 50% 40%,rgba(120,20,20,.93),rgba(20,6,10,.97));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3vh 4vw;animation:fadein .4s both}
 .crisis.win{background:radial-gradient(circle at 50% 40%,rgba(30,120,70,.96),rgba(6,30,20,.98))}
@@ -203,6 +220,12 @@ select.inp{font-size:14px}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @keyframes rock{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
 @keyframes rain{to{background-position:40px 120px}}
+@keyframes rain2{to{background-position:30px 150px}}
+@keyframes fadeout{to{opacity:0}}
+@keyframes lurch{0%,100%{transform:rotate(-1.8deg) translate(-1.2%,.8%) scale(1.03)}25%{transform:rotate(.6deg) translate(.4%,-.6%) scale(1.05)}55%{transform:rotate(2deg) translate(1.3%,-1%) scale(1.04)}80%{transform:rotate(-.4deg) translate(-.3%,1.1%) scale(1.035)}}
+@keyframes boat{0%,100%{transform:translateY(-2%) rotate(-3deg) scale(1.08)}25%{transform:translateY(0) rotate(0) scale(1.08)}50%{transform:translateY(2.4%) rotate(3deg) scale(1.08)}75%{transform:translateY(0) rotate(0) scale(1.08)}}
+@keyframes bolt{0%{opacity:0}6%{opacity:.95}14%{opacity:.15}22%{opacity:.8}45%{opacity:.1}100%{opacity:0}}
+@keyframes jolt{0%{transform:translate(0,0)}20%{transform:translate(-14px,8px) rotate(-.6deg)}45%{transform:translate(12px,-6px) rotate(.5deg)}70%{transform:translate(-6px,3px)}100%{transform:none}}
 @keyframes flash{0%,88%,92%,100%{opacity:0}89%{opacity:.75}91%{opacity:.4}}
 @keyframes shake{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-6px,3px) rotate(-4deg)}75%{transform:translate(6px,-3px) rotate(4deg)}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
@@ -633,6 +656,72 @@ function sfx(kind) {
     });
   } catch (e) {}
 }
+/* ---------- Шторм: дві сцени на весь екран (лайнер → шлюпка), блискавки, дощ, звук моря ---------- */
+const STORM_SHIP = 14000;   // скільки мілісекунд показуємо лайнер, далі — шлюпка на хвилях
+function stormFX(st) {
+  const el = now() - (st.at || now()), d2 = ((STORM_SHIP - el) / 1000).toFixed(2) + 's';
+  const s2 = FULL.stormBoatImg || FULL.stormImg;
+  return '<div class="stormfx" id="stormfx" style="--d2:' + d2 + '"><div class="s1" style="background-image:url(' + esc(FULL.stormImg) + ');animation-delay:' + (-(el % 3400) / 1000) + 's,' + d2 + '"></div>' +
+    '<div class="s2" style="background-image:url(' + esc(s2) + ')"></div><div class="dark"></div><div class="rain1"></div><div class="rain2"></div><div class="bolt" id="bolt"></div></div>';
+}
+let STORMA = null;   // звук шторму: { master, nodes, timer }
+function noiseBuf(ctx, sec, brown) {
+  const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0); let last = 0;
+  for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w; }
+  return b;
+}
+function stormSound(on) {
+  if (MODE !== 'screen') return;
+  try {
+    if (!on) { if (STORMA) { const A = STORMA; STORMA = null; clearTimeout(A.timer); A.master.gain.setTargetAtTime(0.0001, AC_CTX.currentTime, 0.6); setTimeout(() => A.nodes.forEach(n => { try { n.stop(); } catch (e) {} }), 3000); } return; }
+    AC_CTX = AC_CTX || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = AC_CTX;
+    if (STORMA) { STORMA.master.gain.setTargetAtTime(1.6 * vol01(), ctx.currentTime, 0.3); return; }
+    const master = ctx.createGain(); master.gain.value = 0.0001; master.connect(ctx.destination);
+    master.gain.setTargetAtTime(1.6 * vol01(), ctx.currentTime, 1.2);
+    const nodes = [];
+    // рев моря: низький бурий шум, що накочується хвилями
+    const loop = (buf, type, fq, q, gain, lfoHz, lfoDepth) => {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+      s.buffer = buf; s.loop = true; f.type = type; f.frequency.value = fq; f.Q.value = q; g.gain.value = gain;
+      l.frequency.value = lfoHz; lg.gain.value = lfoDepth; l.connect(lg); lg.connect(g.gain);
+      s.connect(f); f.connect(g); g.connect(master); s.start(); l.start(); nodes.push(s, l);
+    };
+    loop(noiseBuf(ctx, 6, true), 'lowpass', 420, 0.7, 0.9, 0.11, 0.45);
+    loop(noiseBuf(ctx, 5, false), 'bandpass', 900, 0.6, 0.12, 0.17, 0.09);
+    loop(noiseBuf(ctx, 4, false), 'highpass', 3500, 0.5, 0.05, 0.6, 0.03);   // дощ
+    STORMA = { master, nodes, timer: 0 };
+    const crash = () => {   // удар хвилі об борт
+      if (!STORMA) return;
+      const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noiseBuf(ctx, 2.6, false); f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(300, t + 2.4);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.18); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5);
+      s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + 2.6);
+    };
+    const thunder = () => {   // спалах блискавки + грім, екран смикається
+      if (!STORMA) return;
+      const b = document.getElementById('bolt'), fx = document.getElementById('stormfx');
+      if (b) { b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
+      if (fx) { fx.classList.remove('jolt'); void fx.offsetWidth; fx.classList.add('jolt'); }
+      const t = ctx.currentTime + 0.15 + Math.random() * 0.4;
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noiseBuf(ctx, 4, true); f.type = 'lowpass'; f.frequency.value = 200;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(2.2, t + 0.08); g.gain.exponentialRampToValueAtTime(0.6, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.9);
+      s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + 4);
+      const c = ctx.createBufferSource(), cf = ctx.createBiquadFilter(), cg = ctx.createGain();   // тріск
+      c.buffer = noiseBuf(ctx, 0.4, false); cf.type = 'highpass'; cf.frequency.value = 1200;
+      cg.gain.setValueAtTime(0.0001, t); cg.gain.exponentialRampToValueAtTime(0.7, t + 0.01); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      c.connect(cf); cf.connect(cg); cg.connect(master); c.start(t); c.stop(t + 0.4);
+    };
+    const step = () => {
+      if (!STORMA) return;
+      if (Math.random() < 0.55) thunder(); else crash();
+      if (Math.random() < 0.6) setTimeout(crash, 900 + Math.random() * 1200);
+      STORMA.timer = setTimeout(step, 2600 + Math.random() * 3800);
+    };
+    setTimeout(thunder, 600); STORMA.timer = setTimeout(step, 3000);
+  } catch (e) {}
+}
 /* ---------- Музика з таблиці (лише на екрані): три настрої ---------- */
 let AUD = null, MOOD = '', TRACK = 0, MBUSY = false, NEEDTAP = false; const MCACHE = {};
 function moodOf(st) {
@@ -739,7 +828,10 @@ function renderScreen() {
     // на посадці — окрема заставка з лайнером (яскравіша), далі — звичайний фон гри
     (ph === 'reg' && FULL.regImg ? '<div class="bgimg" style="opacity:.8;background-image:url(' + esc(FULL.regImg) + ')"></div><div class="bgimg" style="opacity:1;background:linear-gradient(90deg,rgba(8,48,59,.15),rgba(8,48,59,.55))"></div>'
       : FULL.bg && ph !== 'storm' ? '<div class="bgimg" style="background-image:url(' + esc(FULL.bg) + ')"></div>' : '') +
-    (ph === 'storm' ? '<div class="storm"></div><div class="flash"></div>' : '') +
+    (ph === 'storm' && FULL.stormImg ? stormFX(st)
+      : ph === 'storm' ? '<div class="storm"></div><div class="flash"></div>'
+      : lockN(ph) && FULL.safeImg ? '<div class="bgimg" style="opacity:.3;background-image:url(' + esc(FULL.safeImg) + ')"></div>'
+      : ph === 'bottles' && FULL.bottleImg ? '<div class="bgimg" style="opacity:.45;background-image:url(' + esc(FULL.bottleImg) + ')"></div>' : '') +
     '<header class="top"><div class="brand">🏝️ ' + esc(FULL.title) + '</div>' + (st.tribe && st.tribe.name ? '<div class="tribe">🛖 Плем’я «' + esc(st.tribe.name) + '»</div>' : '') +
     '<div class="sun" id="sunT">' + (st.sun ? '' : ph === 'storm' ? '⛈️ Шторм' : '🛳️ Лайнер «Карибська мрія»') + '</div>' +
     '<div class="codebox">' + code.map((d, i) => '<span class="' + (st.solved[i + 1] ? 'on' : '') + '">' + (st.solved[i + 1] ? esc(d) : '') + '</span>').join('') + '</div>' +
@@ -817,7 +909,8 @@ function screenMain(st, P) {
   if (ph === 'reg') return '<div class="reg"><div class="qrcard"><div id="qrA"></div><div class="url">' + esc(CFG.url) + '</div></div><div><div class="bigemoji" style="font-size:clamp(40px,5vw,90px)">🛳️🌴</div><h1>' + esc(FULL.title) + '</h1><div class="sub">Посадка на лайнер «Карибська мрія»: скануй QR-код, впиши нікнейм і один маловідомий факт про себе</div>' +
     (P.length ? (AVS().length ? '<div class="regav">' + P.map(p => '<div class="rp">' + (avImg(p.id, 220) || '<div class="av" style="width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:2.4vw">🎫</div>') + '<span>' + esc(p.n) + '</span></div>').join('') + '</div>' : '<div class="chips">' + P.map(p => '<span class="chip">🎫 ' + esc(p.n) + '</span>').join('') + '</div>') : '<div class="chips"><span class="sub">На борту поки порожньо…</span></div>') + '</div></div>';
   if (ph === 'intro') return (FULL.cover ? '<img class="cover" src="' + esc(FULL.cover) + '">' : '<div class="bigemoji"><span class="rock">🛳️</span>🍹🎶</div>') + '<h1>' + esc(FULL.title) + '</h1>' + (FULL.subtitle ? '<div class="sub">' + esc(FULL.subtitle) + '</div>' : '') + (FULL.legend ? '<div class="legend">' + esc(FULL.legend) + '</div>' : '');
-  if (ph === 'storm') { setTimeout(() => sfx('storm'), 200); return (FULL.stormImg ? '<img class="cover" src="' + esc(FULL.stormImg) + '">' : '<div class="bigemoji">⛈️<span class="rock">🛶</span>🌊</div>') + '<h1>Шторм!</h1>' + (FULL.storm ? '<div class="legend">' + esc(FULL.storm) + '</div>' : ''); }
+  if (ph === 'storm') return FULL.stormImg ? '<div class="stormtxt"><h1>Шторм!</h1>' + (FULL.storm ? '<div class="legend">' + esc(FULL.storm) + '</div>' : '') + '</div>'
+    : '<div class="bigemoji">⛈️<span class="rock">🛶</span>🌊</div><h1>Шторм!</h1>' + (FULL.storm ? '<div class="legend">' + esc(FULL.storm) + '</div>' : '');
   if (ph === 'pick1' || ph === 'pick2') return '<h1>' + (ph === 'pick1' ? 'Що врятуємо з уламків?' : 'Остаточне рішення') + '</h1><div class="sub">' + (ph === 'pick1' ? 'Шлюпку прибило до берега. Кожен на телефоні обирає ' + FULL.take + ' предмети. Поки що мовчки, сам за себе.' : 'Після суперечки голосуємо ще раз. Беремо ' + FULL.take + ' предмети, за які найбільше голосів.') + '</div>' +
     itemsGrid() + '<div class="counter">Проголосували <b id="vc">0</b> з ' + P.length + '</div>';
   if (ph === 'talk') return '<h1>Суперечка на березі</h1><div class="sub">Ось як ви проголосували поодинці. Переконайте одне одного в Meet!</div><div class="bigtimer" id="talkT"></div>' + bars(st.v1 || {});
@@ -930,6 +1023,7 @@ function confetti() { for (let i = 0; i < 40; i++) { const d = document.createEl
 /* ---------- Оновлення лічильників і таймерів без перемальовування ---------- */
 function tick() {
   if (!READY || !ST) return;
+  if (MODE === 'screen') stormSound(ST.phase === 'storm' && !!FULL.stormImg);
   const st = ST, P = players(), set = (id, v) => { const e = document.getElementById(id); if (e && e.textContent !== String(v)) e.textContent = v; };
   const cnt = (key, f) => P.filter(p => { const a = AC[p.id] && AC[p.id][key]; return a && f(a); }).length;
   const left = sunLeft(st);
