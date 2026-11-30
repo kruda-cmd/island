@@ -26,6 +26,7 @@ button{cursor:pointer;border:0}
 .bgimg.full{opacity:1!important}
 /* Колесо фортуни */
 .wtitle{margin-bottom:1vh}
+.wspin{position:fixed;right:2.5vw;bottom:13vh;z-index:9;background:var(--sun);color:var(--ink);border:0;border-radius:99px;padding:1.4vh 2.2vw;font-family:inherit;font-weight:800;font-size:clamp(14px,1.5vw,26px);cursor:pointer;box-shadow:0 8px 26px rgba(0,0,0,.45);animation:pulse 2s infinite}
 .wpair{display:flex;gap:5vw;justify-content:center;align-items:flex-start}
 .wpair .wlab{text-align:center;font-weight:800;font-size:clamp(14px,1.6vw,28px);margin-bottom:.6vh;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .wheel{position:relative;width:min(31vw,47vh);aspect-ratio:1}
@@ -159,6 +160,7 @@ h2{font-size:clamp(20px,2.4vw,42px);font-weight:800;line-height:1.15;text-shadow
 .map.img .c{aspect-ratio:16/9}
 .map.img .c{background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.35);font-size:clamp(14px,1.7vw,30px);text-shadow:0 0 6px rgba(0,0,0,.8),0 0 2px #000}
 .map.img .h{color:#FFF8EA;text-shadow:0 1px 4px #000}
+.map.img .c .ti{font-style:normal;display:flex;align-items:center;justify-content:center;width:2.1em;height:2.1em;border-radius:50%;background:rgba(255,248,234,.92);box-shadow:0 2px 8px rgba(0,0,0,.45);text-shadow:none;font-size:.85em}
 .maplegend{text-align:left;font-size:clamp(11px,1.05vw,18px);line-height:2;background:rgba(8,48,59,.55);padding:1.6vh 1.4vw;border-radius:18px}
 .fact{background:rgba(255,246,229,.95);color:var(--ink);border-radius:26px;padding:4vh 4vw;font-size:clamp(18px,2.4vw,44px);font-weight:600;line-height:1.4;max-width:70vw;margin-top:2.5vh;animation:rise .6s both}
 .who{font-size:clamp(30px,4.4vw,80px);font-weight:800;color:var(--sun);margin-top:2.5vh;animation:pop .7s;text-shadow:0 3px 14px rgba(0,0,0,.5)}
@@ -361,7 +363,9 @@ body.withhost .reg{gap:2vw}
      ?screen=КЛЮЧ          — екран гри для показу в Google Meet; тут працює «мозок» гри
      ?pult=КЛЮЧ            — пульт ведучої на телефоні
    Стан гри живе у Firebase (відсік island/). Тексти, музика, журнали — у таблиці через Apps Script. */
-const API = "https://script.google.com/macros/s/AKfycbx7nfpSFPMFaEctXVdT_Xe886vGm6DB0LCtwybPJJZ5HSttcQvuOg6cIQpNBYZcAMLx/exec";          // адреса Apps Script (таблиця)
+const API = "https://script.google.com/macros/s/AKfycbx7nfpSFPMFaEctXVdT_Xe886vGm6DB0LCtwybPJJZ5HSttcQvuOg6cIQpNBYZcAMLx/exec";
+const BUILD = '1796031293045';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
+if (API !== 'MOCK') setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const BUILD = '([0-9]+)'/); if (m && m[1] !== BUILD) { try { toast('🔄 Є нова версія гри — оновлюю…'); } catch (e) {} setTimeout(() => location.reload(), 1500); } } catch (e) {} }, 60000);          // адреса Apps Script (таблиця)
 const FB = {"apiKey":"AIzaSyDePWs_XcksqmA2XAfi94u4xE_zVQJUTyA","authDomain":"valid-complex-494210-i3.firebaseapp.com","databaseURL":"https://valid-complex-494210-i3-default-rtdb.europe-west1.firebasedatabase.app","projectId":"valid-complex-494210-i3","storageBucket":"valid-complex-494210-i3.firebasestorage.app","messagingSenderId":"830130192536","appId":"1:830130192536:web:40c9929a94559d6e4310ed"};     // налаштування Firebase
 const ROOT = 'island/';
 const Q = new URLSearchParams(location.search);
@@ -958,7 +962,7 @@ function renderScreen() {
   const code = FULL.code.split('');
   let h = '<div class="scr' + (sceneImg(ph) || (ph === 'storm' && FULL.stormImg) ? ' scene' : '') + '" id="scr" style="background:' + skyFor(st) + '">' +
     // картинка етапу на весь екран, поверх неї легке затемнення, щоб текст читався
-    (sceneImg(ph) ? '<div class="bgimg full" style="background-image:url(' + esc(sceneImg(ph)) + ')' + (ph === 'council' ? ';background-position:center 12%' : '') + '"></div><div class="shade' + (lockN(ph) ? ' strong' : '') + '"></div>'
+    (sceneImg(ph) ? '<div class="bgimg full" style="background-image:url(' + esc(sceneImg(ph)) + ')' + (ph === 'council' ? ';top:clamp(52px,9vh,92px);background-position:center top' : '') + '"></div><div class="shade' + (lockN(ph) ? ' strong' : '') + '"></div>'
       : FULL.bg && ph !== 'storm' ? '<div class="bgimg" style="background-image:url(' + esc(FULL.bg) + ')"></div>' : '') +
     (ph === 'storm' && FULL.stormImg ? stormFX(st) : ph === 'storm' ? '<div class="storm"></div><div class="flash"></div>' : '') +
     '<header class="top"><div class="brand">🏝️ ' + esc(FULL.title) + '</div>' + (st.tribe && st.tribe.name ? '<div class="tribe">🛖 Плем’я «' + esc(st.tribe.name) + '»</div>' : '') +
@@ -1035,7 +1039,7 @@ function mapHTML(cls, st, small) {
     for (let c = 0; c < 5; c++) {
       const id = COLS[c] + (r + 1), t = TER[MAP[r][c]];
       const dim = L2 && L2.east && c < 3;
-      h += '<div class="c ' + (dim ? 'dim ' : '') + (winC === id ? 'win' : '') + '" data-cell="' + id + '" style="background:' + t[1] + '">' + t[0] + (wrong[id] && !small ? '<span class="no">✕</span>' : '') + '</div>';
+      h += '<div class="c ' + (dim ? 'dim ' : '') + (winC === id ? 'win' : '') + '" data-cell="' + id + '" style="background:' + t[1] + '">' + (FULL && FULL.mapImg && !small ? '<i class="ti">' + t[0] + '</i>' : t[0]) + (wrong[id] && !small ? '<span class="no">✕</span>' : '') + '</div>';
     }
   }
   return h + '</div>';
@@ -1226,8 +1230,8 @@ function wheelScreen(st) {
   if (sp) {
     const rest = (W1 + WGAP + W2) * 1000 + 300 - (now() - sp.at);
     if (rest > 0) { setTimeout(() => render(true), rest + 50); if (MODE === 'screen' && WHEEL_SND !== sp.at) { WHEEL_SND = sp.at; wheelTicks(sp); } }
-    else h += '<div class="wres">' + (avImg(sp.pid, 200, 'wav') || '') + '<div><b>' + esc(pname(sp.pid)) + '</b><p>' + esc(qs[sp.q] || '') + '</p></div></div>';
-  } else h += '<div class="sub" style="margin-top:1vh">Натисніть «🎡 Крутити колесо» — ліве обере, хто відповідає, праве — питання</div>';
+    else h += '<button class="wspin" data-wspin="1">🎡 Крутити ще раз</button><div class="wres">' + (avImg(sp.pid, 200, 'wav') || '') + '<div><b>' + esc(pname(sp.pid)) + '</b><p>' + esc(qs[sp.q] || '') + '</p></div></div>';
+  } else h += '<button class="wspin" data-wspin="1">🎡 Крутити колесо</button>';
   return h;
 }
 function wheelPhone(st) {
@@ -1376,7 +1380,7 @@ async function savePhoto() {
   }
   btns.forEach(b => { b.disabled = false; b.textContent = b.dataset.t || '📸 Зберегти фото'; });
 }
-document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.psave')) savePhoto(); });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.psave')) savePhoto(); if (e.target.closest && e.target.closest('[data-wspin]') && MODE === 'screen') HOST.next(); });
 
 /* ---------- Оновлення лічильників і таймерів без перемальовування ---------- */
 function tick() {
