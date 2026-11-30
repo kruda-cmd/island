@@ -148,7 +148,7 @@ body.photoon .top{display:none}
 .ppl{font-size:clamp(12px,1.1vw,20px);white-space:nowrap}
 .vol{display:flex;align-items:center;gap:6px;font-size:clamp(12px,1.1vw,18px)}
 .vol input{width:clamp(70px,7vw,130px);accent-color:var(--sun)}
-main{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2vh 3vw;text-align:center;min-height:0}
+main{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:2vh 3vw;text-align:center;min-height:0}
 h1{font-size:clamp(26px,3.6vw,64px);font-weight:800;line-height:1.1;text-shadow:0 3px 0 rgba(0,0,0,.25),0 4px 18px rgba(0,0,0,.45)}
 h2{font-size:clamp(20px,2.4vw,42px);font-weight:800;line-height:1.15;text-shadow:0 3px 14px rgba(0,0,0,.45)}
 .sub{text-shadow:0 2px 8px rgba(0,0,0,.55);font-size:clamp(13px,1.35vw,24px);opacity:.95;line-height:1.5;margin-top:1.2vh;max-width:70vw}
@@ -189,14 +189,19 @@ h2{font-size:clamp(20px,2.4vw,42px);font-weight:800;line-height:1.15;text-shadow
 .tries{display:flex;gap:.8vw;flex-wrap:wrap;justify-content:center;margin-top:2.5vh;min-height:5vh}
 .try{padding:.8vh 1.2vw;border-radius:99px;font-size:clamp(11px,1.05vw,18px);background:rgba(229,72,77,.85)}
 .try.ok{background:var(--ok)}
-.mapwrap{display:flex;gap:3vw;align-items:center;margin-top:2vh}
+.mapwrap{display:flex;gap:3vw;align-items:flex-start;margin-top:2vh}
+.maplegend .mlg{display:grid;grid-template-columns:auto auto;gap:.5vh 1.2vw;line-height:1.25;white-space:nowrap}
 .map{display:grid;grid-template-columns:auto repeat(5,1fr);gap:4px;width:min(48vh,40vw);position:relative}
 .map .h{display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(12px,1.3vw,22px)}
 .map .c{aspect-ratio:1;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,2.6vw,46px);position:relative}
 .map .c.dim{filter:grayscale(1) brightness(.45)}
 .map .c .no{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--bad);font-weight:800;font-size:1.3em;text-shadow:0 0 6px #fff}
 .map .c.win{outline:5px solid var(--sun);animation:pop .8s}
-.map.img{background-size:cover;background-position:center;border-radius:12px;width:min(60vw,calc(56vh * 16 / 9))}
+.map.img{background-size:cover;background-position:center;border-radius:12px;width:min(58vw,calc(40vh * 16 / 9))}
+body.withcrew main{padding-bottom:11vh}
+/* компас відкидає колонки: затемнюємо клітинку, а значок лишається чітким */
+.map.img .c.dim{filter:none;background:rgba(3,14,26,.55)!important}
+.map.img .c.dim .ti{opacity:.55;filter:grayscale(.6)}
 .map.img .c{aspect-ratio:16/9}
 .map.img .c{background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.35);font-size:clamp(14px,1.7vw,30px);text-shadow:0 0 6px rgba(0,0,0,.8),0 0 2px #000}
 .map.img .h{color:#FFF8EA;text-shadow:0 1px 4px #000}
@@ -404,7 +409,7 @@ body.withhost .reg{gap:2vw}
      ?pult=КЛЮЧ            — пульт ведучої на телефоні
    Стан гри живе у Firebase (відсік island/). Тексти, музика, журнали — у таблиці через Apps Script. */
 const API = "https://script.google.com/macros/s/AKfycbx7nfpSFPMFaEctXVdT_Xe886vGm6DB0LCtwybPJJZ5HSttcQvuOg6cIQpNBYZcAMLx/exec";
-const BUILD = '1796034523491';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
+const BUILD = '1796034969521';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
 if (API !== 'MOCK') setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const BUILD = '([0-9]+)'/); if (m && m[1] !== BUILD) { try { toast('🔄 Є нова версія гри — оновлюю…'); } catch (e) {} setTimeout(() => location.reload(), 1500); } } catch (e) {} }, 60000);          // адреса Apps Script (таблиця)
 const FB = {"apiKey":"AIzaSyDePWs_XcksqmA2XAfi94u4xE_zVQJUTyA","authDomain":"valid-complex-494210-i3.firebaseapp.com","databaseURL":"https://valid-complex-494210-i3-default-rtdb.europe-west1.firebasedatabase.app","projectId":"valid-complex-494210-i3","storageBucket":"valid-complex-494210-i3.firebasestorage.app","messagingSenderId":"830130192536","appId":"1:830130192536:web:40c9929a94559d6e4310ed"};     // налаштування Firebase
 const ROOT = 'island/';
@@ -1161,8 +1166,8 @@ function screenMain(st, P) {
   }
   if (ph === 'l2') {
     const L = st.l2; if (!L) return '';
-    return lockTop(2) + '<div class="mapwrap">' + mapHTML('map', st) + '<div class="maplegend">' + Object.keys(TER).map(k => TER[k][0] + ' ' + TER[k][2]).join('<br>') + '</div></div>' +
-      (L.east ? '<div class="fxnote">🧭 Компас: скарб на сході острова (колонки Г і Д)</div>' : '') + '<div class="tries">' + L.tries.map(t => '<span class="try ' + (t.ok ? 'ok' : '') + '">' + esc(t.n) + ': ' + esc(t.v) + (t.ok ? ' ✓' : ' ✕') + '</span>').join('') + '</div>';
+    return lockTop(2) + '<div class="mapwrap">' + mapHTML('map', st) + '<div class="maplegend"><div class="mlg">' + Object.keys(TER).map(k => '<span>' + TER[k][0] + ' ' + TER[k][2] + '</span>').join('') + '</div>' +
+      (L.east ? '<div class="fxnote" style="margin-top:1.4vh;max-width:18vw;font-size:clamp(11px,.95vw,16px)">🧭 Компас: скарб на сході острова (колонки Г і Д)</div>' : '') + '</div></div>' + '<div class="tries">' + L.tries.map(t => '<span class="try ' + (t.ok ? 'ok' : '') + '">' + esc(t.n) + ': ' + esc(t.v) + (t.ok ? ' ✓' : ' ✕') + '</span>').join('') + '</div>';
   }
   if (ph === 'bottles') {
     const k = pendingBottles().length;
