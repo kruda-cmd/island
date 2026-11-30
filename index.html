@@ -47,11 +47,10 @@ button{cursor:pointer;border:0}
 /* Спільне фото */
 .photo{position:relative;width:min(94vw,calc(78vh * 16 / 9));aspect-ratio:16/9;container-type:inline-size;border-radius:1.6cqw;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.5);border:.5cqw solid #FFF8EA;animation:pop .8s both}
 .photo.onphone{width:100%;border-width:3px;border-radius:12px}
-.photo.full{position:fixed;left:50%;top:50%;width:max(100vw,calc(100vh * 16 / 9));transform:translate(-50%,-50%);border:0;border-radius:0;box-shadow:none;animation:fadein .8s both;z-index:0}
+.pback{position:fixed;inset:-4%;background-size:cover;background-position:center;filter:blur(18px) brightness(.6);z-index:0}
+.photo.full{position:fixed;left:50%;top:50%;width:min(100vw,calc(100vh * 16 / 9));transform:translate(-50%,-50%);border:0;border-radius:0;box-shadow:none;animation:fadein .8s both;z-index:0}
 body.photoon .top{display:none}
 .psave.float{position:fixed;right:2vw;bottom:2.5vh;z-index:10;margin:0}
-/* підпис завжди в межах екрана, навіть якщо екран не 16:9 */
-.photo.full .pcap{left:calc((100% - 100vw) / 2 + 2vw);top:auto;bottom:calc((100% - 100vh) / 2 + 2.5vh)}
 .photo .pbg{position:absolute;inset:-2%;background-size:cover;background-position:center;filter:blur(.25cqw) brightness(.8)}
 .photo .pbg.clean{inset:0;filter:none}
 .photo .pbg.sky{background:linear-gradient(180deg,#3FA7D6 0,#F5CE7A 55%,#1C9AAE 56%,#0E5A6A 100%)}
@@ -434,7 +433,7 @@ function mut(fn) {
   }).then(r => { if (r && r.committed && r.snapshot.val()) { try { ST = JSON.parse(r.snapshot.val()); } catch (e) {} render(); } })
     .catch(e => { console.warn(e); toast('⚠️ Не записалось: ' + (e.message || e)); });
 }
-function goto(st, ph) { st.phase = ph; st.at = now(); st.hint = null; enter(st, ph); }
+function goto(st, ph) { st.phase = ph; st.at = now(); st.hint = null; st.bwall = 0; enter(st, ph); }
 function tally(key) {
   const v = {};
   players().forEach(p => { const a = AC[p.id] && AC[p.id][key]; if (a && a.v) String(a.v).split(',').forEach(n => { n = +n; if (n) v[n] = (v[n] || 0) + 1; }); });
@@ -553,7 +552,7 @@ function advance(st) {
 }
 function nextLabel(st) {
   const ph = st.phase, n = lockN(ph);
-  if (ph === 'wheel') { const W = st.wheel || {}; if (W.spin && !wheelDone(W.spin)) return '🎡 Крутиться…'; if (wheelLeft(st).p.length && wheelLeft(st).q.length) return W.spin ? '🎡 Крутити ще раз' : '🎡 Крутити колесо'; }
+  if (ph === 'wheel') { const W = st.wheel || {}; if (W.spin && !wheelDone(W.spin)) return '🎡 Крутиться…'; if (players().length && wheelQs().length) return W.spin ? '🎡 Крутити ще раз' : '🎡 Крутити колесо'; }
   if (ph === 'tribe' && st.tribe && st.tribe.step < 2) return st.tribe.step === 0 ? '▶ Голосування за ім’я' : '🏆 Оголосити ім’я племені';
   if (ph === 'l3' && st.l3 && !st.l3.none && !st.solved[3]) { const L = st.l3; return !L.rev ? '👁 Показати, чий факт' : L.i < L.facts.length - 1 ? '▶ Наступний факт' : '🔓 Відчинити замок'; }
   if (ph === 'council' && st.council && st.council.list.length) { const C = st.council; if (!C.rev) return '🏆 Хто переміг?'; if (C.i < C.list.length - 1) return '▶ Наступна номінація'; }
@@ -940,7 +939,7 @@ function viewKey() {
 /* Яка картинка йде фоном на весь екран на цьому етапі */
 function sceneImg(ph) {
   const C = FULL || CFG || {}, m = { reg: C.regImg, intro: C.cover, wheel: C.cover, council: C.councilImg, bottles: C.bottleImg, win: C.winImg };
-  return m[ph] || (lockN(ph) ? C.safeImg : '') || '';
+  return m[ph] || (lockN(ph) ? C.safeImg : '') || (ph !== 'storm' && ph !== 'photo' ? C.bg : '') || '';
 }
 /* Стіна послань з пляшок (як листівки): усі послання сторінками по 12 */
 const BW_PAGE = 12;
@@ -959,7 +958,7 @@ function renderScreen() {
   const code = FULL.code.split('');
   let h = '<div class="scr' + (sceneImg(ph) || (ph === 'storm' && FULL.stormImg) ? ' scene' : '') + '" id="scr" style="background:' + skyFor(st) + '">' +
     // картинка етапу на весь екран, поверх неї легке затемнення, щоб текст читався
-    (sceneImg(ph) ? '<div class="bgimg full" style="background-image:url(' + esc(sceneImg(ph)) + ')"></div><div class="shade' + (lockN(ph) ? ' strong' : '') + '"></div>'
+    (sceneImg(ph) ? '<div class="bgimg full" style="background-image:url(' + esc(sceneImg(ph)) + ')' + (ph === 'council' ? ';background-position:center 12%' : '') + '"></div><div class="shade' + (lockN(ph) ? ' strong' : '') + '"></div>'
       : FULL.bg && ph !== 'storm' ? '<div class="bgimg" style="background-image:url(' + esc(FULL.bg) + ')"></div>' : '') +
     (ph === 'storm' && FULL.stormImg ? stormFX(st) : ph === 'storm' ? '<div class="storm"></div><div class="flash"></div>' : '') +
     '<header class="top"><div class="brand">🏝️ ' + esc(FULL.title) + '</div>' + (st.tribe && st.tribe.name ? '<div class="tribe">🛖 Плем’я «' + esc(st.tribe.name) + '»</div>' : '') +
@@ -1097,7 +1096,7 @@ function screenMain(st, P) {
     (st.l4 && st.l4.start ? '<div class="fxnote">🔋 Павербанк дав рації 30% заряду</div>' : '');
   if (ph === 'sos') return '<div class="sos">SOS</div><h2>Код сейфа ' + esc(FULL.code) + '. Рація працює!</h2><div class="sub">Усі разом натисніть «Надіслати сигнал» на телефонах</div><div class="counter">Сигнал надіслали <b id="sc">0</b> з ' + P.length + ' · потрібно ' + need(P.length) + '</div>';
   if (ph === 'wheel') return wheelScreen(st);
-  if (ph === 'photo') { photoShot(st); return photoHTML(st, '', true) + '<button class="psave float">📸 Зберегти фото</button>'; }
+  if (ph === 'photo') { photoShot(st); const pb = photoData(st).bg; return (pb ? '<div class="pback" style="background-image:url(' + esc(pb) + ')"></div>' : '') + photoHTML(st, '', true) + '<button class="psave float">📸 Зберегти фото</button>'; }
   if (ph === 'win') {
     const t = st.winAt && st.sun ? fmtT(st.winAt - st.sun.start) : '';
     const wall = Object.keys(BT).map(id => BT[id]).filter(b => b && b.x && !(st.bskip || {})[Object.keys(BT).find(k => BT[k] === b)] && (+b.t || 0) >= (st.born || 0));
@@ -1172,8 +1171,11 @@ function wheelLeft(st) {
 function wheelDone(sp) { return !sp || now() - sp.at > (W1 + WGAP + W2) * 1000 + 300; }
 /* Крутнути: випадково обираємо людину й питання, запам'ятовуємо кути зупинки */
 function wheelSpin(st) {
-  const L = wheelLeft(st); if (!L.p.length || !L.q.length) return false;
   const W = st.wheel = st.wheel || {}; W.usedP = W.usedP || {}; W.usedQ = W.usedQ || {};
+  if (!players().length || !wheelQs().length) return false;
+  if (!wheelLeft(st).p.length) W.usedP = {};   // усі вже відповідали — нове коло
+  if (!wheelLeft(st).q.length) W.usedQ = {};   // питання закінчились — по новій
+  const L = wheelLeft(st);
   const pi = rand(L.p.length), qi = rand(L.q.length), segP = 360 / L.p.length, segQ = 360 / L.q.length;
   const jit = seg => (Math.random() - 0.5) * seg * 0.6;
   W.spin = { at: now(), pList: L.p, qList: L.q, pi, qi, pid: L.p[pi], q: L.q[qi],
@@ -1212,7 +1214,7 @@ function wheelPair(st, small) {
     left = wheelSVG(sp.pList, 'p', sp.a1, -el, W1);
     right = wheelSVG(sp.qList, 'q', sp.a2, W1 + WGAP - el, W2);
   } else {
-    left = wheelSVG(L.p, 'p', null); right = wheelSVG(L.q, 'q', null);
+    left = wheelSVG(L.p.length ? L.p : players().map(p => p.id), 'p', null); right = wheelSVG(L.q.length ? L.q : wheelQs().map((x, i) => i), 'q', null);
   }
   return '<div class="wpair' + (small ? ' small' : '') + '"><div><div class="wlab">Хто?</div>' + left + '</div><div><div class="wlab">Питання</div>' + right + '</div></div>';
 }
