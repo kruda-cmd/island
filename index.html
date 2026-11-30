@@ -364,7 +364,7 @@ body.withhost .reg{gap:2vw}
      ?pult=КЛЮЧ            — пульт ведучої на телефоні
    Стан гри живе у Firebase (відсік island/). Тексти, музика, журнали — у таблиці через Apps Script. */
 const API = "https://script.google.com/macros/s/AKfycbx7nfpSFPMFaEctXVdT_Xe886vGm6DB0LCtwybPJJZ5HSttcQvuOg6cIQpNBYZcAMLx/exec";
-const BUILD = '1796031293045';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
+const BUILD = '1796031991570';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
 if (API !== 'MOCK') setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const BUILD = '([0-9]+)'/); if (m && m[1] !== BUILD) { try { toast('🔄 Є нова версія гри — оновлюю…'); } catch (e) {} setTimeout(() => location.reload(), 1500); } } catch (e) {} }, 60000);          // адреса Apps Script (таблиця)
 const FB = {"apiKey":"AIzaSyDePWs_XcksqmA2XAfi94u4xE_zVQJUTyA","authDomain":"valid-complex-494210-i3.firebaseapp.com","databaseURL":"https://valid-complex-494210-i3-default-rtdb.europe-west1.firebasedatabase.app","projectId":"valid-complex-494210-i3","storageBucket":"valid-complex-494210-i3.firebasestorage.app","messagingSenderId":"830130192536","appId":"1:830130192536:web:40c9929a94559d6e4310ed"};     // налаштування Firebase
 const ROOT = 'island/';
@@ -582,6 +582,23 @@ const HOST = {
   music: () => mut(st => { const a = st.audio || {}; st.audio = { on: !a.on, vol: a.vol != null ? a.vol : FULL.vol }; }),
   vol: v => mut(st => { const a = st.audio || {}; st.audio = { on: !!a.on, vol: Math.max(0, Math.min(100, +v || 0)) }; }),
   kick: pid => db.ref(ROOT).update({ ['pl/' + pid]: null, ['f/' + pid]: null, ['a/' + pid]: null }),
+  // додати n тестових гравців з аватарами й фактами (щоб пройти гру самій)
+  bots5: () => HOST.addBots(5),
+  addBots: n => {
+    const names = ['Оля', 'Макс', 'Іра', 'Тарас', 'Соня', 'Дмитро', 'Ліза', 'Петро', 'Катя', 'Ігор', 'Марко', 'Софія', 'Назар', 'Аня', 'Остап', 'Віра', 'Денис', 'Юля', 'Богдан', 'Христя'];
+    const facts = ['Я вмію жонглювати трьома апельсинами', 'У дитинстві я мріяв(-ла) стати капітаном', 'Я бачив(-ла) північне сяйво', 'Я пробіг(-ла) марафон', 'Я колекціоную магніти з усього світу', 'Я граю на укулеле', 'Я ніколи не бачив(-ла) моря взимку', 'Я вмію готувати суші', 'Я стрибав(-ла) з парашутом', 'У мене живе черепаха'];
+    const usedN = new Set(players().map(p => p.n)), usedA = new Set(players().map(p => +((PL[p.id] || {}).a) || 0));
+    const freeA = AVS().map(a => a.n).filter(x => !usedA.has(x)), up = {}, base = Date.now().toString(36);
+    for (let i = 0; i < n; i++) {
+      let nm = names.find(x => !usedN.has(x)) || ('Гість ' + (usedN.size + 1)); usedN.add(nm);
+      const id = 'test_' + base + i, rec = { n: nm, t: TS(), bot: 1 };
+      if (freeA.length) rec.a = freeA.splice(rand(freeA.length), 1)[0];
+      up['pl/' + id] = rec; up['f/' + id] = { t: facts[rand(facts.length)] };
+    }
+    return db.ref(ROOT).update(up).then(() => toast('🧪 Додано тестових гравців: ' + n));
+  },
+  // прибрати всіх тестових гравців
+  delBots: () => { const up = {}; Object.keys(PL).filter(id => PL[id] && PL[id].bot).forEach(id => { up['pl/' + id] = null; up['f/' + id] = null; up['a/' + id] = null; }); return db.ref(ROOT).update(up).then(() => toast('🧪 Тестових гравців прибрано')); },
   crisis: n => mut(st => {
     const c = FULL.crises[n - 1]; if (!c) return;
     const P = players().length || 1;
@@ -928,7 +945,7 @@ function viewKey() {
     if (ph === 'win') base.push(players().length, Object.keys(BT).length);
   } else if (MODE === 'pult') {
     base.push(players().map(p => p.id + p.n).join('|'), (st.taken || []).join(), JSON.stringify(st.l3 && [st.l3.i, st.l3.rev]), resetArm, (st.audio || {}).vol, !!(st.sun && st.sun.paused),
-      Object.keys(BT).join(), JSON.stringify(st.bshown), JSON.stringify(st.bskip), PULT_TAB, st.bwall || 0);
+      Object.keys(BT).join(), JSON.stringify(st.bshown), JSON.stringify(st.bskip), PULT_TAB, st.bwall || 0, players().map(p => p.id).join());
   } else {
     const me = PL[uid];
     base.push(me ? me.n + ':' + (me.a || '') : '-' + players().map(p => (PL[p.id] || {}).a || '').join(','), JSON.stringify(myClues()), st.l3 ? st.l3.i + ':' + st.l3.rev + ':' + JSON.stringify(st.l3.opts) : '', (ph === 'l3' || ph === 'council') ? players().length : '',
@@ -992,6 +1009,7 @@ function renderScreen() {
     (n ? '<button class="hb" data-a="hint">💡</button>' : '') + (st.sun ? '<button class="hb" data-a="sun">' + (st.sun.paused ? '▶ ☀️' : '⏸ ☀️') + '</button><button class="hb" data-a="plus">+5 хв</button>' : '') +
     (st.crisis ? '<button class="hb" data-a="crisisClose">✕ Криза</button>' : '') + (st.bottle ? '<button class="hb" data-a="bottleHide">✕ Пляшка</button>' : '') +
     (ph === 'wheel' && st.wheel && st.wheel.spin ? '<button class="hb" data-a="wheelEnd">⛈️ До шторму</button>' : '') +
+    (ph === 'reg' ? '<button class="hb" data-a="bots5">🧪 +5 тестових</button>' + (P.some(p => (PL[p.id] || {}).bot) ? '<button class="hb" data-a="delBots">✕ тестові</button>' : '') : '') +
     '<button class="hb' + (st.bwall ? ' main' : '') + '" data-a="bwall">🍾 ' + (st.bwall ? 'Сховати' : 'Пляшки') + '</button>' +
     (st.bwall && bottlesAll(st).length > BW_PAGE ? '<button class="hb" data-a="bwallNext">▶ Ще послання</button>' : '') +
     '<button class="hb" data-a="qr">📱 QR</button>' + (musicAny() ? '<button class="hb" data-a="music">' + ((st.audio || {}).on ? '🔇' : '🎵') + '</button>' : '') +
@@ -1193,7 +1211,8 @@ function wheelSVG(items, kind, rot, delay, dur) {
   let g = '';
   for (let i = 0; i < n; i++) {
     const a0 = i * seg - seg / 2, a1 = i * seg + seg / 2, p0 = pt(a0, R), p1 = pt(a1, R), big = seg > 180 ? 1 : 0;
-    g += '<path d="M' + (R + 6) + ',' + (R + 6) + ' L' + p0.join(',') + ' A' + R + ',' + R + ' 0 ' + big + ' 1 ' + p1.join(',') + ' Z" fill="' + WCOL[i % WCOL.length] + '" stroke="#FFF8EA" stroke-width="1.2"/>';
+    g += n === 1 ? '<circle cx="' + (R + 6) + '" cy="' + (R + 6) + '" r="' + R + '" fill="' + WCOL[0] + '"/>'   // один сегмент — ціле коло
+      : '<path d="M' + (R + 6) + ',' + (R + 6) + ' L' + p0.join(',') + ' A' + R + ',' + R + ' 0 ' + big + ' 1 ' + p1.join(',') + ' Z" fill="' + WCOL[i % WCOL.length] + '" stroke="#FFF8EA" stroke-width="1.2"/>';
     const it = items[i]; if (it == null) continue;
     const fs = Math.max(4.2, Math.min(11, 70 / n + 3));
     if (kind === 'p') {
@@ -1491,6 +1510,7 @@ function renderPult() {
       (musicAny() ? '<div class="row"><button class="btn" data-a="music">' + (a.on ? '🔇 Вимкнути музику' : '🎵 Увімкнути музику') + '</button></div>' : '<p class="muted" style="margin-top:10px">Музику можна додати в таблиці: три рядки «Музика: …».</p>') +
       '<div style="display:flex;align-items:center;gap:10px;margin-top:12px">🔊<input type="range" min="0" max="100" id="pvol" value="' + (a.vol != null ? a.vol : FULL.vol) + '" style="flex:1;accent-color:#F2A541"><b id="pvolv">' + (a.vol != null ? a.vol : FULL.vol) + '</b></div></div>' +
       '<div class="card"><h3>Учасники (' + P.length + ')</h3>' + (P.length ? P.map(p => '<div class="pl"><span>' + esc(p.n) + (FA[p.id] && FA[p.id].t ? ' 📝' : '') + '</span><button data-k="' + esc(p.id) + '">✕ прибрати</button></div>').join('') : '<p class="muted">Поки нікого</p>') + '</div>' +
+      '<div class="card"><h3>🧪 Тестові гравці</h3><p class="muted">Щоб пройти гру самій: додаються гравці з аватарами й фактами. Вони не голосують — ведуча просто тисне «Далі».</p><div class="row"><button class="btn" data-bots="1">+1</button><button class="btn" data-bots="5">+5</button><button class="btn" data-bots="10">+10</button><button class="btn ghost" data-a="delBots">✕ Прибрати тестових (' + P.filter(p => (PL[p.id] || {}).bot).length + ')</button></div></div>' +
       '<div class="card"><button class="btn coral" id="rst">' + (Date.now() - resetArm < 3000 ? 'Точно? Натисніть ще раз' : '🔄 Нова гра') + '</button><p class="muted" style="margin-top:8px">Скидає все: учасники заходять знову через QR. Записи в таблиці залишаються.</p></div>';
   }
   h += '</div>';
@@ -1498,6 +1518,7 @@ function renderPult() {
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { PULT_TAB = b.dataset.tab; render(true); });
   document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { if (b.dataset.a === 'next' && lockN(st.phase) && !st.solved[lockN(st.phase)] && !(st.phase === 'l3' && st.l3 && !st.l3.none) && !confirm('Команда ще не відчинила замок. Зарахувати його?')) return; HOST[b.dataset.a](); });
   document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (confirm('Прибрати учасника з гри?')) HOST.kick(b.dataset.k); });
+  document.querySelectorAll('[data-bots]').forEach(b => b.onclick = () => HOST.addBots(+b.dataset.bots));
   document.querySelectorAll('[data-cr]').forEach(b => b.onclick = () => HOST.crisis(+b.dataset.cr));
   document.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => HOST.bottleShow(b.dataset.bs));
   document.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => HOST.bottleSkip(b.dataset.bk));
