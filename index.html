@@ -371,6 +371,7 @@ body.bwallon #host{display:none!important}
 #host .bub:after{content:'';position:absolute;left:-10px;top:2.2vh;border:10px solid transparent;border-right-color:var(--cream);border-left:0}
 /* аватари гравців */
 .av{border-radius:50%;object-fit:cover;background:radial-gradient(circle at 50% 35%,#FFF6E5,#F2C77B);display:block}
+body.pop .crew{z-index:1}
 .crew{position:fixed;z-index:6;left:calc(35vh + 4vw);right:2vw;bottom:1vh;display:flex;flex-wrap:wrap;gap:.6vw;justify-content:center;align-items:flex-end;pointer-events:none}
 .crew .cm{display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .3s}
 .crew .cm img{width:clamp(30px,3.6vw,64px);height:clamp(30px,3.6vw,64px);border:3px solid rgba(255,246,229,.5);opacity:.75;transition:all .3s}
@@ -409,7 +410,7 @@ body.withhost .reg{gap:2vw}
      ?pult=КЛЮЧ            — пульт ведучої на телефоні
    Стан гри живе у Firebase (відсік island/). Тексти, музика, журнали — у таблиці через Apps Script. */
 const API = "https://script.google.com/macros/s/AKfycbx7nfpSFPMFaEctXVdT_Xe886vGm6DB0LCtwybPJJZ5HSttcQvuOg6cIQpNBYZcAMLx/exec";
-const BUILD = '1796286149722';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
+const BUILD = '1796288697065';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
 if (API !== 'MOCK') setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const BUILD = '([0-9]+)'/); if (m && m[1] !== BUILD) { try { toast('🔄 Є нова версія гри — оновлюю…'); } catch (e) {} setTimeout(() => location.reload(), 1500); } } catch (e) {} }, 60000);          // адреса Apps Script (таблиця)
 const FB = {"apiKey":"AIzaSyDePWs_XcksqmA2XAfi94u4xE_zVQJUTyA","authDomain":"valid-complex-494210-i3.firebaseapp.com","databaseURL":"https://valid-complex-494210-i3-default-rtdb.europe-west1.firebasedatabase.app","projectId":"valid-complex-494210-i3","storageBucket":"valid-complex-494210-i3.firebasestorage.app","messagingSenderId":"830130192536","appId":"1:830130192536:web:40c9929a94559d6e4310ed"};     // налаштування Firebase
 const ROOT = 'island/';
@@ -643,7 +644,7 @@ const HOST = {
   wheelEnd: () => mut(st => { goto(st, 'storm'); }),
   bwall: () => mut(st => { st.bwall = st.bwall ? 0 : 1; }),
   bwallNext: () => mut(st => { const pages = Math.max(1, Math.ceil(bottlesAll(st).length / BW_PAGE)); st.bwall = st.bwall >= pages ? 1 : (st.bwall || 0) + 1; }),
-  music: () => mut(st => { const a = st.audio || {}; st.audio = { on: !a.on, vol: a.vol != null ? a.vol : FULL.vol, off: a.on ? 1 : 0, p: a.p || 0 }; }),   // off — ведуча вимкнула сама
+  music: () => mut(st => { const a = st.audio || {}; const v = a.vol != null ? a.vol : FULL.vol; st.audio = { on: !a.on, vol: !a.on && v < 5 ? (FULL.vol || 35) : v, off: a.on ? 1 : 0, p: a.p || 0 }; }),   // вмикаючи, піднімаємо гучність з нуля   // off — ведуча вимкнула сама
   vol: v => mut(st => { const a = st.audio || {}; st.audio = { on: !!a.on, vol: Math.max(0, Math.min(100, +v || 0)), off: a.off || 0, p: a.p || 0 }; }),
   kick: pid => db.ref(ROOT).update({ ['pl/' + pid]: null, ['f/' + pid]: null, ['a/' + pid]: null }),
   // додати n тестових гравців з аватарами й фактами (щоб пройти гру самій)
@@ -820,7 +821,7 @@ function logAll() {
 
 /* ---------- Звуки (без файлів) ---------- */
 let AC_CTX = null;
-function vol01() { const v = ((ST && ST.audio && ST.audio.vol != null) ? ST.audio.vol : 35) / 100; return ST && ST.phase === 'song' && ST.song && ST.song.step ? v * 0.35 : v; } // поки співають — музика тихо
+function vol01() { const v = ((ST && ST.audio && ST.audio.vol != null) ? ST.audio.vol : 35) / 100; return ST && ST.phase === 'song' && ST.song && ST.song.step && !(FULL && (FULL.music.song || []).length) ? v * 0.35 : v; } // поки співають без мінусовки — музика тихо
 function sfx(kind) {
   if (MODE !== 'screen') return;
   try {
@@ -935,7 +936,8 @@ function stormSound(on) {
 let AUD = null, MOOD = '', TRACK = 0, MBUSY = false, NEEDTAP = false; const MCACHE = {};
 function moodOf(st) {
   // win — «Нас знайшли», фото й одразу після сигналу SOS; tense — шторм, кризи, приплив, SOS; решта — main
-  let m = st.phase === 'win' || st.phase === 'photo' ? 'win' : (st.crisis && !st.crisis.done) || st.phase === 'storm' || st.phase === 'sos' || (st.phase === 'tide' && st.tide && st.tide.step === 1) ? 'tense' : 'main';
+  const songTrack = st.phase === 'song' && st.song && st.song.step && (FULL.music.song || []).length;   // караоке — грає мінусовка пісні
+  let m = songTrack ? 'song' : st.phase === 'win' || st.phase === 'photo' ? 'win' : (st.crisis && !st.crisis.done) || st.phase === 'storm' || st.phase === 'sos' || (st.phase === 'tide' && st.tide && st.tide.step === 1) ? 'tense' : 'main';
   if (!(FULL.music[m] || []).length) m = 'main';
   return (FULL.music[m] || []).length ? m : '';
 }
@@ -963,11 +965,14 @@ function syncAudio() {
   if (a.on) {
     if (AUD.paused && !MBUSY) {
       MBUSY = true; const want = MOOD;
-      track(want, TRACK).then(u => { if (!u || want !== MOOD) return; if (AUD.getAttribute('src') !== u) AUD.src = u; return AUD.play().then(() => { if (NEEDTAP) { NEEDTAP = false; render(true); } sndState(1); }, () => { NEEDTAP = true; render(true); sndState(2); }); })
+      track(want, TRACK).then(u => { if (!u || want !== MOOD) return; if (AUD.getAttribute('src') !== u) AUD.src = u; return AUD.play().then(() => { if (want === 'song') mut(st => { if (st.song) st.song.lat = now(); });   // рядки караоке стартують разом з мінусовкою
+        if (NEEDTAP) { NEEDTAP = false; render(true); } sndState(1); }, () => { NEEDTAP = true; render(true); sndState(2); }); })
         .catch(e => toast('🎵 Музика не завантажилась: ' + e.message)).finally(() => { MBUSY = false; if (want !== MOOD) syncAudio(); });
     }
-  } else { if (!AUD.paused) AUD.pause(); sndState(0); }
+  } else { if (!AUD.paused) AUD.pause(); sndState(0); if (NEEDTAP) { NEEDTAP = false; setTimeout(() => render(true), 0); } }
 }
+/* Гучність з пульта одразу діє на екрані (без повного перемальовування) */
+function volLive() { if (MODE !== 'screen' || !ST) return; if (AUD) AUD.volume = vol01(); const v = $('#vol'); if (v && document.activeElement !== v && ST.audio && ST.audio.vol != null) v.value = ST.audio.vol; }
 /* Стан звуку для пульта: 0 — тиша, 1 — грає, 2 — браузер чекає кліку по екрану гри */
 function sndState(v) { if (MODE !== 'screen' || !ST || !ST.audio || (ST.audio.p || 0) === v) return; mut(st => { st.audio = Object.assign({}, st.audio, { p: v }); }); }
 /* Перший клік або клавіша на екрані гри «розблоковує» звук у браузері */
@@ -1094,8 +1099,10 @@ function renderScreen() {
     (ph === 'reg' ? '<button class="hb" data-a="bots5">🧪 +5 тестових</button>' + (P.some(p => (PL[p.id] || {}).bot) ? '<button class="hb" data-a="delBots">✕ тестові</button>' : '') : '') +
     '<button class="hb' + (st.bwall ? ' main' : '') + '" data-a="bwall">🍾 ' + (st.bwall ? 'Сховати' : 'Пляшки') + '</button>' +
     (st.bwall && bottlesAll(st).length > BW_PAGE ? '<button class="hb" data-a="bwallNext">▶ Ще послання</button>' : '') +
-    '<button class="hb" data-a="qr">📱 QR</button>' + (musicAny() ? '<button class="hb" data-a="music">' + ((st.audio || {}).on ? '🔇' : '🎵') + '</button>' : '') +
+    '<button class="hb" data-a="qr">📱 QR</button>' + (musicAny() ? '<button class="hb" data-a="music" title="Натисніть, щоб перемкнути" style="' + ((st.audio || {}).on ? 'background:#1f9d55;color:#fff' : 'background:#c0392b;color:#fff') + '">' + ((st.audio || {}).on ? '🎶 Музика: УВІМК' : '🔇 Музика: ВИМК') + '</button>' : '') +
     '<button class="hb warn" id="rst">🔄 Нова гра</button></div></div>';
+  // є спливне вікно (питання колеса, замок відчинено, підказка, пляшка, криза) — аватари йдуть під нього
+  document.body.classList.toggle('pop', /class="(wres|wspin|solved|hintbar|bottle|crisis|stormtxt|legend|lyrics)/.test(h));
   $('#app').innerHTML = h;
   drawQR('qrA', qrSize(0.42, 380)); drawQR('qrB', qrSize(0.5, 420));
   document.querySelectorAll('.hb[data-a]').forEach(b => b.onclick = () => HOST[b.dataset.a]());
@@ -1309,10 +1316,10 @@ function songBuild(st) {
   st.song.lines = tpl.split(/\n+/).map(l => l.replace(/\{плем[’'ʼ]?я\}/gi, tribe).replace(/_{2,}/g, () => '⟦' + pool[i++ % pool.length] + '⟧')).filter(Boolean);
   st.song.step = 1; st.song.lat = now();
 }
-const SONG_LINE = 4500; // один рядок «Ти ж мене підманула» ≈ 4,5 с
+const songLine = () => ((FULL || CFG || {}).songSec || 4.5) * 1000;   // секунд на рядок — у таблиці «Секунд на рядок пісні»
 function songLyrics(st, small) {
-  const L = st.song.lines || [], el = now() - (st.song.lat || now()), cur = Math.floor(el / SONG_LINE) % Math.max(1, L.length);
-  setTimeout(() => { if (ST && ST.phase === "song") render(true); }, SONG_LINE - (el % SONG_LINE) + 30);
+  const L = st.song.lines || [], el = now() - (st.song.lat || now()), cur = Math.floor(el / songLine()) % Math.max(1, L.length);
+  setTimeout(() => { if (ST && ST.phase === "song") render(true); }, songLine() - (el % songLine()) + 30);
   return '<div class="lyrics' + (small ? ' small' : '') + '">' + L.map((l, k) => '<p class="' + (k === cur ? 'on' : k < cur ? 'was' : '') + '">' + esc(l).replace(/⟦(.*?)⟧/g, '<b>$1</b>') + '</p>').join('') + '</div>';
 }
 function songScreen(st) {
@@ -1540,35 +1547,50 @@ function wheelTicks(sp) {
 const PW = 1600, PH = 900;                    // «віртуальний» кадр, усе рахуємо в ньому
 const RC = { x: 815, y: 420, r: 285 };        // коло всередині вінка на фоні «Фон спільного фото»
 const HOSTV = { top: 520, h: 760 };           // ведуча: верх картинки на y=520, видно ~по груди (низ обрізає кадр)
-function photoLayout(N) {
-  N = Math.max(N, 1);
-  for (let s = 520; s >= 56; s -= 4) {
-    const rows = []; let cap = 0;
-    for (let y = RC.y - RC.r * 0.9 + s * 0.16; y <= RC.y + RC.r * 0.84; y += s * 0.44) {
-      const dy = y - RC.y, half = Math.sqrt(Math.max(0, Math.pow(RC.r * 1.16, 2) - dy * dy)) - s * 0.26;
-      if (half < 0) continue;
-      const step = s * 0.54, n = Math.floor(2 * half / step) + 1, free = [];
-      for (let i = 0; i < n; i++) {
-        const x = RC.x + (i - (n - 1) / 2) * step;
-        if (y > HOSTV.top - s * 0.15 && Math.abs(x - RC.x) < 160 + s * 0.2) continue;   // за ведучою не ховаємо
-        free.push({ x, y });
-      }
-      if (free.length) { rows.push(free); cap += free.length; }
-    }
-    if (cap >= N || s <= 56) {
-      let left = N; const cnt = rows.map(r => { const n = Math.min(r.length, Math.floor(N * r.length / cap)); left -= n; return n; });
-      // решту — у найширші ряди
-      rows.map((r, k) => k).sort((a, b) => (rows[b].length - cnt[b]) - (rows[a].length - cnt[a])).forEach(k => { if (left > 0 && cnt[k] < rows[k].length) { cnt[k]++; left--; } });
-      for (let k = 0; left > 0 && k < rows.length; k++) { const add = Math.min(left, rows[k].length - cnt[k]); cnt[k] += add; left -= add; }
-      const pos = [];
-      rows.forEach((r, k) => { const n = cnt[k]; for (let i = 0; i < n; i++) pos.push(r[n === r.length ? i : Math.round((i + 0.5) * r.length / n - 0.5)]); });
-      return { s, pos };
+function photoSlots(s) {   // місця в колі для розміру s; обличчя не ховаються за головою й руками ведучої
+  const vis = [];
+  for (let y = RC.y - RC.r * 0.9 + s * 0.16; y <= RC.y + RC.r * 0.84; y += s * 0.44) {
+    const dy = y - RC.y, half = Math.sqrt(Math.max(0, Math.pow(RC.r * 1.16, 2) - dy * dy)) - s * 0.26;
+    if (half < 0) continue;
+    const step = s * 0.54, n = Math.floor(2 * half / step) + 1;
+    for (let k = 0; k < n; k++) {
+      const x = RC.x + (k - (n - 1) / 2) * step, fy = y - s * 0.08, f = s * 0.2;
+      if (fy + f > HOSTV.top + 20 && Math.abs(x - (RC.x + 12)) < 212 + f) continue;
+      vis.push({ x, y });
     }
   }
+  return vis;
+}
+function photoLayout(N) {
+  // Коло заповнюється повністю, кожен учасник рівно один раз.
+  // Шукаємо найбільший розмір аватарів, за якого місць РІВНО стільки, скільки людей;
+  // якщо такого немає — найменший надлишок, а зайві місця прибираємо з країв.
+  N = Math.max(N, 1);
+  let best = null;
+  for (let s = 560; s >= 56; s -= 2) {
+    const v = photoSlots(s);
+    if (v.length < N) continue;
+    const extra = v.length - N;
+    if (!best || extra < best.extra) best = { s, v, extra };
+    if (extra === 0) break;
+  }
+  if (!best) best = { s: 56, v: photoSlots(56), extra: 0 };
+  const far = q => Math.hypot((q.x - RC.x) / RC.r, (q.y - RC.y) / RC.r) + (q.y - RC.y) / RC.r;   // прибираємо нижні крайні (верх кола лишається заповненим)
+  const pos = best.v.slice();
+  while (pos.length > N) { let m = 0; pos.forEach((q, k) => { if (far(q) > far(pos[m])) m = k; }); pos.splice(m, 1); }
+  // ряди розтягуємо вниз до ведучої, щоб між людьми й нею не просвічувало небо (обличчя все одно не за нею)
+  const S = best.s, ymin = Math.min(...pos.map(q => q.y));
+  const hidden = q => { const fy = q.y - S * 0.08, f = S * 0.2; return fy + f > HOSTV.top + 20 && Math.abs(q.x - (RC.x + 12)) < 212 + f; };
+  for (let k = 1.5; k > 1; k -= 0.02) {
+    const t = pos.map(q => ({ x: q.x, y: ymin + (q.y - ymin) * k }));
+    if (t.every(q => !hidden(q) && q.y - S * 0.2 < RC.y + RC.r * 0.95)) { pos.splice(0, pos.length, ...t); break; }
+  }
+  return { s: best.s, pos, who: pos.map((q, k) => k), rl: pos.map(() => true) };
 }
 function photoData(st) {
-  const C = CFG || {}, P = players().slice().sort((a, b) => (+((PL[a.id] || {}).t) || 0) - (+((PL[b.id] || {}).t) || 0));
-  return { P, L: photoLayout(P.length), host: C.photoHost || '', bg: C.photoBg || C.bg || C.winImg || '', wreath: !!C.photoBg, frame: C.photoFrame || '',
+  const C = CFG || {}, P0 = players().slice().sort((a, b) => (+((PL[a.id] || {}).t) || 0) - (+((PL[b.id] || {}).t) || 0)), L = photoLayout(P0.length);
+  const P = P0.length ? L.who.map(k => P0[k]) : [];   // кожне місце в колі — свій аватар (з повторами, якщо людей мало)
+  return { P, N: P0.length, L, host: C.photoHost || '', bg: C.photoBg || C.bg || C.winImg || '', wreath: !!C.photoBg, frame: C.photoFrame || '',
     cap: (st.tribe && st.tribe.name ? 'Плем’я «' + st.tribe.name + '»' : 'Наша команда') + ' · ' + new Date(st.winAt || now()).toLocaleDateString('uk-UA') };
 }
 const WREATH = ['🌴', '🌺', '🌿', '🌸', '🌼', '🍃', '🌺', '🌿', '🌸', '🍍'];
@@ -1580,14 +1602,14 @@ function wreathSpots() {   // запасний вінок з емодзі, як�
 let PHOTO_SHOT = 0;
 function photoT(N) { const st = Math.min(0.14, 3.2 / Math.max(N, 1)); return { step: st, flash: 0.9 + N * st + 0.6 }; }
 function photoHTML(st, me, full) {
-  const D = photoData(st), L = D.L, el = (now() - (st.at || now())) / 1000, T = photoT(D.P.length), pc = v => (v * 100).toFixed(3) + '%';
+  const D = photoData(st), L = D.L, el = (now() - (st.at || now())) / 1000, T = photoT(D.N || 1), pc = v => (v * 100).toFixed(3) + '%';
   // порядок: спершу задні (верхні) ряди, потім передні
   const order = D.P.map((p, i) => ({ p, q: L.pos[i], i })).filter(o => o.q).sort((a, b) => a.q.y - b.q.y || a.q.x - b.q.x);
   let h = '<div class="photo' + (me ? ' onphone' : '') + (full ? ' full' : '') + '">' + (D.bg ? '<div class="pbg' + (D.wreath ? ' clean' : '') + '" style="background-image:url(' + esc(D.bg) + ')"></div>' : '<div class="pbg sky"></div>');
   if (!D.wreath && !D.frame) h += '<div class="pwreath">' + wreathSpots().map((w, i) => '<i style="left:' + pc(w[0] / PW) + ';top:' + pc(w[1] / PH) + ';transform:translate(-50%,-50%) rotate(' + ((i * 47) % 360) + 'deg)">' + WREATH[i % WREATH.length] + '</i>').join('') + '</div>';
   order.forEach(o => {
-    const a = avOf(o.p.id), mine = me && o.p.id === me;
-    h += '<div class="pav' + (mine ? ' me' : '') + '" style="left:' + pc((o.q.x - L.s / 2) / PW) + ';top:' + pc((o.q.y - L.s / 2) / PH) + ';width:' + pc(L.s / PW) + ';animation-delay:' + (0.8 + o.i * T.step - el).toFixed(2) + 's">' +
+    const a = avOf(o.p.id), mine = me && o.p.id === me && L.rl[o.i];   // «Ти» — лише на основному аватарі, не на повторах
+    h += '<div class="pav' + (mine ? ' me' : '') + '" style="left:' + pc((o.q.x - L.s / 2) / PW) + ';top:' + pc((o.q.y - L.s / 2) / PH) + ';width:' + pc(L.s / PW) + ';animation-delay:' + (0.8 + o.i * T.step * (D.N || 1) / Math.max(1, D.P.length) - el).toFixed(2) + 's">' +
       (a ? '<img crossorigin="anonymous" src="' + esc(full ? (a.hq || a.img) : a.img) + '">' : '<div class="pe">🙂</div>') + (mine ? '<span>Ти</span>' : '') + '</div>';
   });
   if (D.frame) h += '<img class="pframe" crossorigin="anonymous" src="' + esc(D.frame) + '">';
@@ -1789,7 +1811,7 @@ function renderPult() {
       (st.phase === 'wheel' ? '<div class="card"><h3>🎡 Колесо фортуни</h3><p class="muted">Велика кнопка крутить колеса. Коли досить, переходьте до шторму.</p><button class="btn" data-a="wheelEnd">⛈️ До шторму</button></div>' : '') +
       '<div class="card"><h3>Екран і звук</h3><div class="row">' + (st.sun ? '<button class="btn" data-a="sun">' + (st.sun.paused ? '▶ Сонце' : '⏸ Сонце') + '</button><button class="btn" data-a="plus">+5 хв</button>' : '') +
       '<button class="btn" data-a="qr">📱 ' + (st.qr ? 'Сховати QR' : 'Показати QR') + '</button></div>' +
-      (musicAny() ? '<p style="margin-top:10px;font-size:14px">' + (!a.on ? '🔈 Музика вимкнена' : a.p === 1 ? '🎶 Музика грає на екрані' : a.p === 2 ? '⚠️ <b>Екран чекає кліку.</b> Клацніть один раз по екрану гри на ноутбуці — браузер не вмикає звук без цього' : '⏳ Музика завантажується (до 30 с)…') + '</p><div class="row"><button class="btn" data-a="music">' + (a.on ? '🔇 Вимкнути музику' : '🎵 Увімкнути музику') + '</button></div>' : '<p class="muted" style="margin-top:10px">Музику можна додати в таблиці: три рядки «Музика: …».</p>') +
+      (musicAny() ? '<p style="margin-top:10px;font-size:14px">' + (!a.on ? '🔈 Музика вимкнена' : !a.vol ? '⚠️ <b>Гучність на нулі.</b> Посуньте повзунок вище' : a.p === 1 ? '🎶 Музика грає на екрані' : a.p === 2 ? '⚠️ <b>Екран чекає кліку.</b> Клацніть один раз по екрану гри на ноутбуці — браузер не вмикає звук без цього' : '⏳ Музика завантажується (до 30 с)…') + '</p><div class="row"><button class="btn" data-a="music">' + (a.on ? '🔇 Вимкнути музику' : '🎵 Увімкнути музику') + '</button></div>' : '<p class="muted" style="margin-top:10px">Музику можна додати в таблиці: три рядки «Музика: …».</p>') +
       '<div style="display:flex;align-items:center;gap:10px;margin-top:12px">🔊<input type="range" min="0" max="100" id="pvol" value="' + (a.vol != null ? a.vol : FULL.vol) + '" style="flex:1;accent-color:#F2A541"><b id="pvolv">' + (a.vol != null ? a.vol : FULL.vol) + '</b></div></div>' +
       '<div class="card"><h3>Учасники (' + P.length + ')</h3>' + (P.length ? P.map(p => '<div class="pl"><span>' + esc(p.n) + (FA[p.id] && FA[p.id].t ? ' 📝' : '') + '</span><button data-k="' + esc(p.id) + '">✕ прибрати</button></div>').join('') : '<p class="muted">Поки нікого</p>') + '</div>' +
       '<div class="card"><h3>🧪 Тестові гравці</h3><p class="muted">Щоб пройти гру самій: додаються гравці з аватарами й фактами. Вони не голосують — ведуча просто тисне «Далі».</p><div class="row"><button class="btn" data-bots="1">+1</button><button class="btn" data-bots="5">+5</button><button class="btn" data-bots="10">+10</button><button class="btn ghost" data-a="delBots">✕ Прибрати тестових (' + P.filter(p => (PL[p.id] || {}).bot).length + ')</button></div></div>' +
@@ -2051,7 +2073,7 @@ async function boot() {
       if (!c || !c.full) return showBad();
       FULL = c.full; delete c.full; CFG = c;
       // заздалегідь підвантажуємо музику шторму й фіналу, щоб вона вмикалась без паузи
-      if (MODE === 'screen') setTimeout(() => { ['tense', 'win'].forEach(m => { if (FULL && (FULL.music[m] || []).length) track(m, 0).catch(() => {}); }); }, 8000);
+      if (MODE === 'screen') setTimeout(() => { ['tense', 'win', 'song'].forEach(m => { if (FULL && (FULL.music[m] || []).length) track(m, 0).catch(() => {}); }); }, 8000);
       db.ref(ROOT + 'cfg').set(JSON.stringify(CFG)).catch(() => {});
       // правки в таблиці підхоплюються без перезавантаження сторінки
       setInterval(async () => { try { const n = await rpc('config', [KEY]); if (!n || !n.full) return; const url = CFG.url; FULL = n.full; delete n.full; n.url = url; const same = JSON.stringify(n) === JSON.stringify(CFG); CFG = n; if (!same && MODE === 'screen') db.ref(ROOT + 'cfg').set(JSON.stringify(Object.assign({}, CFG, { url: undefined }))).catch(() => {}); render(true); } catch (e) {} }, 90000);
@@ -2066,7 +2088,7 @@ async function boot() {
     }
     CFG.url = location.origin + location.pathname;   // QR-код веде на цей сайт
     document.title = CFG.title || document.title;
-    db.ref(ROOT + 'state').on('value', s => { try { ST = s.val() ? JSON.parse(s.val()) : null; } catch (e) { ST = null; } onData(); });
+    db.ref(ROOT + 'state').on('value', s => { try { ST = s.val() ? JSON.parse(s.val()) : null; } catch (e) { ST = null; } onData(); volLive(); });
     db.ref(ROOT + 'pl').on('value', s => { PL = s.val() || {}; onData(); });
     db.ref(ROOT + 'live').on('value', s => { if (MODE !== 'screen') { LIVE = s.val() || {}; onLive(); } });
     if (MODE !== 'player') { const s = await db.ref(ROOT + 'state').once('value'); if (!s.val()) await mut(() => {}); }
