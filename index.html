@@ -409,7 +409,7 @@ body.withhost .reg{gap:2vw}
      ?pult=КЛЮЧ            — пульт ведучої на телефоні
    Стан гри живе у Firebase (відсік island/). Тексти, музика, журнали — у таблиці через Apps Script. */
 const API = "https://script.google.com/macros/s/AKfycbx7nfpSFPMFaEctXVdT_Xe886vGm6DB0LCtwybPJJZ5HSttcQvuOg6cIQpNBYZcAMLx/exec";
-const BUILD = '1796034969521';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
+const BUILD = '1796284942249';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
 if (API !== 'MOCK') setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const BUILD = '([0-9]+)'/); if (m && m[1] !== BUILD) { try { toast('🔄 Є нова версія гри — оновлюю…'); } catch (e) {} setTimeout(() => location.reload(), 1500); } } catch (e) {} }, 60000);          // адреса Apps Script (таблиця)
 const FB = {"apiKey":"AIzaSyDePWs_XcksqmA2XAfi94u4xE_zVQJUTyA","authDomain":"valid-complex-494210-i3.firebaseapp.com","databaseURL":"https://valid-complex-494210-i3-default-rtdb.europe-west1.firebasedatabase.app","projectId":"valid-complex-494210-i3","storageBucket":"valid-complex-494210-i3.firebasestorage.app","messagingSenderId":"830130192536","appId":"1:830130192536:web:40c9929a94559d6e4310ed"};     // налаштування Firebase
 const ROOT = 'island/';
@@ -454,7 +454,7 @@ function fresh() {
   return { gid: Math.random().toString(36).slice(2, 8), born: now(), phase: 'reg', at: now(), sun: null, talkEnd: 0, v1: null, v2: null, taken: [],
     solved: {}, by: {}, forced: {}, l1: null, l2: null, l3: null, l4: null, hint: null, qr: false, tribe: null, council: null,
     crisis: null, crDone: {}, bottle: null, bshown: {}, bskip: {},
-    audio: { on: false, vol: FULL ? FULL.vol : 35 }, sosAt: 0, winAt: 0, seen: {} };
+    audio: { on: true, vol: FULL ? FULL.vol : 35 }, sosAt: 0, winAt: 0, seen: {} };
 }
 function players() {
   return Object.keys(PL).map(id => ({ id, n: String((PL[id] || {}).n || ''), t: +(PL[id] || {}).t || 0 })).filter(p => p.n).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
@@ -643,8 +643,8 @@ const HOST = {
   wheelEnd: () => mut(st => { goto(st, 'storm'); }),
   bwall: () => mut(st => { st.bwall = st.bwall ? 0 : 1; }),
   bwallNext: () => mut(st => { const pages = Math.max(1, Math.ceil(bottlesAll(st).length / BW_PAGE)); st.bwall = st.bwall >= pages ? 1 : (st.bwall || 0) + 1; }),
-  music: () => mut(st => { const a = st.audio || {}; st.audio = { on: !a.on, vol: a.vol != null ? a.vol : FULL.vol }; }),
-  vol: v => mut(st => { const a = st.audio || {}; st.audio = { on: !!a.on, vol: Math.max(0, Math.min(100, +v || 0)) }; }),
+  music: () => mut(st => { const a = st.audio || {}; st.audio = { on: !a.on, vol: a.vol != null ? a.vol : FULL.vol, off: a.on ? 1 : 0 }; }),   // off — ведуча вимкнула сама
+  vol: v => mut(st => { const a = st.audio || {}; st.audio = { on: !!a.on, vol: Math.max(0, Math.min(100, +v || 0)), off: a.off || 0 }; }),
   kick: pid => db.ref(ROOT).update({ ['pl/' + pid]: null, ['f/' + pid]: null, ['a/' + pid]: null }),
   // додати n тестових гравців з аватарами й фактами (щоб пройти гру самій)
   bots5: () => HOST.addBots(5),
@@ -950,8 +950,10 @@ async function track(mood, i) {
   for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
   return (MCACHE[key] = URL.createObjectURL(new Blob([u8], { type: f.type })));
 }
+let AUTO_ON = false;
 function syncAudio() {
   if (MODE !== 'screen' || !FULL || !ST) return;
+  if (!AUTO_ON && musicAny() && ST.audio && !ST.audio.on && !ST.audio.off) { AUTO_ON = true; mut(st => { st.audio = Object.assign({}, st.audio, { on: true }); }); }
   const a = ST.audio || {}, mood = moodOf(ST);
   if (!mood) return;
   if (!AUD) { AUD = new Audio(); AUD.addEventListener('ended', () => { TRACK = (TRACK + 1) % Math.max(1, (FULL.music[MOOD] || []).length); AUD.removeAttribute('src'); syncAudio(); }); }
