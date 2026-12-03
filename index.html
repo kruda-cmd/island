@@ -284,7 +284,7 @@ body.withcrew .stormtxt{bottom:12vh}
 .hb{background:rgba(255,246,229,.15);color:var(--cream);padding:9px 12px;border-radius:11px;font-size:13px;font-weight:600;white-space:nowrap}
 .hb.main{background:var(--sun);color:var(--ink)}
 .hb.warn{background:var(--coral)}
-.tap{position:absolute;z-index:10;right:2vw;top:9vh;background:var(--coral);color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;animation:pulse 1.4s infinite}
+.tap{position:absolute;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--coral);color:#fff;padding:2.4vh 3vw;border:4px solid #FFF8EA;border-radius:22px;font-family:inherit;font-size:clamp(16px,1.8vw,30px);font-weight:800;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:pointer}
 .toast{position:fixed;z-index:40;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--cream);padding:12px 18px;border-radius:14px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:92vw;text-align:center}
 
 /* ===== Телефон і пульт ===== */
@@ -409,7 +409,7 @@ body.withhost .reg{gap:2vw}
      ?pult=КЛЮЧ            — пульт ведучої на телефоні
    Стан гри живе у Firebase (відсік island/). Тексти, музика, журнали — у таблиці через Apps Script. */
 const API = "https://script.google.com/macros/s/AKfycbx7nfpSFPMFaEctXVdT_Xe886vGm6DB0LCtwybPJJZ5HSttcQvuOg6cIQpNBYZcAMLx/exec";
-const BUILD = '1796284942249';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
+const BUILD = '1796286149722';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
 if (API !== 'MOCK') setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const BUILD = '([0-9]+)'/); if (m && m[1] !== BUILD) { try { toast('🔄 Є нова версія гри — оновлюю…'); } catch (e) {} setTimeout(() => location.reload(), 1500); } } catch (e) {} }, 60000);          // адреса Apps Script (таблиця)
 const FB = {"apiKey":"AIzaSyDePWs_XcksqmA2XAfi94u4xE_zVQJUTyA","authDomain":"valid-complex-494210-i3.firebaseapp.com","databaseURL":"https://valid-complex-494210-i3-default-rtdb.europe-west1.firebasedatabase.app","projectId":"valid-complex-494210-i3","storageBucket":"valid-complex-494210-i3.firebasestorage.app","messagingSenderId":"830130192536","appId":"1:830130192536:web:40c9929a94559d6e4310ed"};     // налаштування Firebase
 const ROOT = 'island/';
@@ -643,8 +643,8 @@ const HOST = {
   wheelEnd: () => mut(st => { goto(st, 'storm'); }),
   bwall: () => mut(st => { st.bwall = st.bwall ? 0 : 1; }),
   bwallNext: () => mut(st => { const pages = Math.max(1, Math.ceil(bottlesAll(st).length / BW_PAGE)); st.bwall = st.bwall >= pages ? 1 : (st.bwall || 0) + 1; }),
-  music: () => mut(st => { const a = st.audio || {}; st.audio = { on: !a.on, vol: a.vol != null ? a.vol : FULL.vol, off: a.on ? 1 : 0 }; }),   // off — ведуча вимкнула сама
-  vol: v => mut(st => { const a = st.audio || {}; st.audio = { on: !!a.on, vol: Math.max(0, Math.min(100, +v || 0)), off: a.off || 0 }; }),
+  music: () => mut(st => { const a = st.audio || {}; st.audio = { on: !a.on, vol: a.vol != null ? a.vol : FULL.vol, off: a.on ? 1 : 0, p: a.p || 0 }; }),   // off — ведуча вимкнула сама
+  vol: v => mut(st => { const a = st.audio || {}; st.audio = { on: !!a.on, vol: Math.max(0, Math.min(100, +v || 0)), off: a.off || 0, p: a.p || 0 }; }),
   kick: pid => db.ref(ROOT).update({ ['pl/' + pid]: null, ['f/' + pid]: null, ['a/' + pid]: null }),
   // додати n тестових гравців з аватарами й фактами (щоб пройти гру самій)
   bots5: () => HOST.addBots(5),
@@ -820,7 +820,7 @@ function logAll() {
 
 /* ---------- Звуки (без файлів) ---------- */
 let AC_CTX = null;
-function vol01() { return ((ST && ST.audio && ST.audio.vol != null) ? ST.audio.vol : 35) / 100; }
+function vol01() { const v = ((ST && ST.audio && ST.audio.vol != null) ? ST.audio.vol : 35) / 100; return ST && ST.phase === 'song' && ST.song && ST.song.step ? v * 0.35 : v; } // поки співають — музика тихо
 function sfx(kind) {
   if (MODE !== 'screen') return;
   try {
@@ -934,7 +934,8 @@ function stormSound(on) {
 /* ---------- Музика з таблиці (лише на екрані): три настрої ---------- */
 let AUD = null, MOOD = '', TRACK = 0, MBUSY = false, NEEDTAP = false; const MCACHE = {};
 function moodOf(st) {
-  let m = (st.crisis && !st.crisis.done) || st.phase === 'storm' || (st.phase === 'tide' && st.tide && st.tide.step === 1) ? 'tense' : st.phase === 'win' || st.phase === 'photo' ? 'win' : 'main';
+  // win — «Нас знайшли», фото й одразу після сигналу SOS; tense — шторм, кризи, приплив, SOS; решта — main
+  let m = st.phase === 'win' || st.phase === 'photo' ? 'win' : (st.crisis && !st.crisis.done) || st.phase === 'storm' || st.phase === 'sos' || (st.phase === 'tide' && st.tide && st.tide.step === 1) ? 'tense' : 'main';
   if (!(FULL.music[m] || []).length) m = 'main';
   return (FULL.music[m] || []).length ? m : '';
 }
@@ -962,11 +963,16 @@ function syncAudio() {
   if (a.on) {
     if (AUD.paused && !MBUSY) {
       MBUSY = true; const want = MOOD;
-      track(want, TRACK).then(u => { if (!u || want !== MOOD) return; if (AUD.getAttribute('src') !== u) AUD.src = u; return AUD.play().then(() => { if (NEEDTAP) { NEEDTAP = false; render(true); } }, () => { NEEDTAP = true; render(true); }); })
+      track(want, TRACK).then(u => { if (!u || want !== MOOD) return; if (AUD.getAttribute('src') !== u) AUD.src = u; return AUD.play().then(() => { if (NEEDTAP) { NEEDTAP = false; render(true); } sndState(1); }, () => { NEEDTAP = true; render(true); sndState(2); }); })
         .catch(e => toast('🎵 Музика не завантажилась: ' + e.message)).finally(() => { MBUSY = false; if (want !== MOOD) syncAudio(); });
     }
-  } else if (!AUD.paused) AUD.pause();
+  } else { if (!AUD.paused) AUD.pause(); sndState(0); }
 }
+/* Стан звуку для пульта: 0 — тиша, 1 — грає, 2 — браузер чекає кліку по екрану гри */
+function sndState(v) { if (MODE !== 'screen' || !ST || !ST.audio || (ST.audio.p || 0) === v) return; mut(st => { st.audio = Object.assign({}, st.audio, { p: v }); }); }
+/* Перший клік або клавіша на екрані гри «розблоковує» звук у браузері */
+function unlockAudio() { try { if (AC_CTX && AC_CTX.state === 'suspended') AC_CTX.resume(); } catch (e) {} if (MODE === 'screen' && ST && ST.audio && ST.audio.on && AUD && AUD.getAttribute('src') && AUD.paused) AUD.play().then(() => { NEEDTAP = false; render(true); sndState(1); }, () => {}); else syncAudio(); }
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, true));
 
 /* ================= МАЛЮВАННЯ ================= */
 const COLS = ['А', 'Б', 'В', 'Г', 'Д'];
@@ -1008,7 +1014,7 @@ function render(force) {
 /* Ключ вигляду: сторінка перемальовується повністю лише тоді, коли він змінився */
 function viewKey() {
   const st = ST || {}, ph = st.phase || 'none', c = st.crisis;
-  const base = [JSON.stringify([st.fire && st.fire.done, st.song && st.song.step, st.totem && [st.totem.step, st.totem.i, st.totem.rev], st.tide && [st.tide.step, st.tide.task && st.tide.task.k, st.tide.res], st.ship && [st.ship.step, st.ship.finder]]), PSENT.sw || '', PSENT.tt || '', st.totem ? PSENT['tg' + st.totem.i] || '' : '', st.tide && st.tide.task ? PSENT['td' + st.tide.task.k] || '' : '', st.wheel && st.wheel.spin ? st.wheel.spin.at + ':' + wheelDone(st.wheel.spin) : '', ph === 'photo' ? players().map(p => p.id + ':' + ((PL[p.id] || {}).a || '')).join() : '', MODE, ph, JSON.stringify(st.solved || {}), !!st.qr, st.hint ? st.hint.t : '', NEEDTAP, st.gid, (st.audio || {}).on,
+  const base = [JSON.stringify([st.fire && st.fire.done, st.song && st.song.step, st.totem && [st.totem.step, st.totem.i, st.totem.rev], st.tide && [st.tide.step, st.tide.task && st.tide.task.k, st.tide.res], st.ship && [st.ship.step, st.ship.finder]]), PSENT.sw || '', PSENT.tt || '', st.totem ? PSENT['tg' + st.totem.i] || '' : '', st.tide && st.tide.task ? PSENT['td' + st.tide.task.k] || '' : '', st.wheel && st.wheel.spin ? st.wheel.spin.at + ':' + wheelDone(st.wheel.spin) : '', ph === 'photo' ? players().map(p => p.id + ':' + ((PL[p.id] || {}).a || '')).join() : '', MODE, ph, JSON.stringify(st.solved || {}), !!st.qr, st.hint ? st.hint.t : '', NEEDTAP, st.gid, (st.audio || {}).on, (st.audio || {}).p,
     c ? c.at + ':' + c.done : '', st.bottle ? st.bottle.id : '', st.tribe ? st.tribe.step + st.tribe.name : '', st.council ? st.council.i + ':' + st.council.rev : ''];
   if (MODE === 'screen') {
     base.push(ph === 'reg' ? players().map(p => p.n).join('|') : players().length);
@@ -1289,7 +1295,7 @@ function bindFire() {
 }
 
 /* ---- 🎵 Пісня племені: кожен дає слово, сайт складає куплет-караоке ---- */
-const SONG_DEF = 'Ой-йо, ой-йо, плем’я «{плем’я}»!\nВ нас є ___, і ___, і ___!\nСонце, море, ___ — ми разом,\nНас не злякає навіть ___!\nОй-йо, ой-йо, ___ і ___,\nХто з нами — той співає до ранку!';
+const SONG_DEF = 'Ти казала в понеділок: «Попливемо в круїз!»\nЯ прийшов, а там лиш ___ і на березі ___!\nТи ж мене підманула, ти ж мене підвела,\nЗамість лайнера на острів, де лиш ___ і ___!\nТи казала у вівторок: «Буде ___ і коктейль!»\nЯ прийшов, а там лиш ___ і плем’я «{плем’я}»!\nТи ж мене підманула, ти ж мене підвела,\nТи ж мене, о ___, з ума-розуму звела!'; // на мотив «Ти ж мене підманула»
 const BOT_WORDS = ['кокос', 'пальма', 'краб', 'мушля', 'ананас', 'папуга', 'гамак', 'банан', 'черепаха', 'укулеле', 'манго', 'дельфін'];
 function songWords(st) {
   const S = st.song || {}, out = [];
@@ -1303,7 +1309,7 @@ function songBuild(st) {
   st.song.lines = tpl.split(/\n+/).map(l => l.replace(/\{плем[’'ʼ]?я\}/gi, tribe).replace(/_{2,}/g, () => '⟦' + pool[i++ % pool.length] + '⟧')).filter(Boolean);
   st.song.step = 1; st.song.lat = now();
 }
-const SONG_LINE = 4200;
+const SONG_LINE = 4500; // один рядок «Ти ж мене підманула» ≈ 4,5 с
 function songLyrics(st, small) {
   const L = st.song.lines || [], el = now() - (st.song.lat || now()), cur = Math.floor(el / SONG_LINE) % Math.max(1, L.length);
   setTimeout(() => { if (ST && ST.phase === "song") render(true); }, SONG_LINE - (el % SONG_LINE) + 30);
@@ -1783,7 +1789,7 @@ function renderPult() {
       (st.phase === 'wheel' ? '<div class="card"><h3>🎡 Колесо фортуни</h3><p class="muted">Велика кнопка крутить колеса. Коли досить, переходьте до шторму.</p><button class="btn" data-a="wheelEnd">⛈️ До шторму</button></div>' : '') +
       '<div class="card"><h3>Екран і звук</h3><div class="row">' + (st.sun ? '<button class="btn" data-a="sun">' + (st.sun.paused ? '▶ Сонце' : '⏸ Сонце') + '</button><button class="btn" data-a="plus">+5 хв</button>' : '') +
       '<button class="btn" data-a="qr">📱 ' + (st.qr ? 'Сховати QR' : 'Показати QR') + '</button></div>' +
-      (musicAny() ? '<div class="row"><button class="btn" data-a="music">' + (a.on ? '🔇 Вимкнути музику' : '🎵 Увімкнути музику') + '</button></div>' : '<p class="muted" style="margin-top:10px">Музику можна додати в таблиці: три рядки «Музика: …».</p>') +
+      (musicAny() ? '<p style="margin-top:10px;font-size:14px">' + (!a.on ? '🔈 Музика вимкнена' : a.p === 1 ? '🎶 Музика грає на екрані' : a.p === 2 ? '⚠️ <b>Екран чекає кліку.</b> Клацніть один раз по екрану гри на ноутбуці — браузер не вмикає звук без цього' : '⏳ Музика завантажується (до 30 с)…') + '</p><div class="row"><button class="btn" data-a="music">' + (a.on ? '🔇 Вимкнути музику' : '🎵 Увімкнути музику') + '</button></div>' : '<p class="muted" style="margin-top:10px">Музику можна додати в таблиці: три рядки «Музика: …».</p>') +
       '<div style="display:flex;align-items:center;gap:10px;margin-top:12px">🔊<input type="range" min="0" max="100" id="pvol" value="' + (a.vol != null ? a.vol : FULL.vol) + '" style="flex:1;accent-color:#F2A541"><b id="pvolv">' + (a.vol != null ? a.vol : FULL.vol) + '</b></div></div>' +
       '<div class="card"><h3>Учасники (' + P.length + ')</h3>' + (P.length ? P.map(p => '<div class="pl"><span>' + esc(p.n) + (FA[p.id] && FA[p.id].t ? ' 📝' : '') + '</span><button data-k="' + esc(p.id) + '">✕ прибрати</button></div>').join('') : '<p class="muted">Поки нікого</p>') + '</div>' +
       '<div class="card"><h3>🧪 Тестові гравці</h3><p class="muted">Щоб пройти гру самій: додаються гравці з аватарами й фактами. Вони не голосують — ведуча просто тисне «Далі».</p><div class="row"><button class="btn" data-bots="1">+1</button><button class="btn" data-bots="5">+5</button><button class="btn" data-bots="10">+10</button><button class="btn ghost" data-a="delBots">✕ Прибрати тестових (' + P.filter(p => (PL[p.id] || {}).bot).length + ')</button></div></div>' +
@@ -2044,6 +2050,8 @@ async function boot() {
       const c = await rpc('config', [KEY]);
       if (!c || !c.full) return showBad();
       FULL = c.full; delete c.full; CFG = c;
+      // заздалегідь підвантажуємо музику шторму й фіналу, щоб вона вмикалась без паузи
+      if (MODE === 'screen') setTimeout(() => { ['tense', 'win'].forEach(m => { if (FULL && (FULL.music[m] || []).length) track(m, 0).catch(() => {}); }); }, 8000);
       db.ref(ROOT + 'cfg').set(JSON.stringify(CFG)).catch(() => {});
       // правки в таблиці підхоплюються без перезавантаження сторінки
       setInterval(async () => { try { const n = await rpc('config', [KEY]); if (!n || !n.full) return; const url = CFG.url; FULL = n.full; delete n.full; n.url = url; const same = JSON.stringify(n) === JSON.stringify(CFG); CFG = n; if (!same && MODE === 'screen') db.ref(ROOT + 'cfg').set(JSON.stringify(Object.assign({}, CFG, { url: undefined }))).catch(() => {}); render(true); } catch (e) {} }, 90000);
