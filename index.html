@@ -470,7 +470,7 @@ body.withhost .reg{gap:2vw}
      ?pult=КЛЮЧ            — пульт ведучої на телефоні
    Стан гри живе у Firebase (відсік island/). Тексти, музика, журнали — у таблиці через Apps Script. */
 const API = "https://script.google.com/macros/s/AKfycbx7nfpSFPMFaEctXVdT_Xe886vGm6DB0LCtwybPJJZ5HSttcQvuOg6cIQpNBYZcAMLx/exec";
-const BUILD = '1796725406012';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
+const BUILD = '1796727486181';   // мітка збірки: сторінка сама перевіряє, чи на сайті вже новіша версія
 if (API !== 'MOCK') setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const BUILD = '([0-9]+)'/); if (m && m[1] !== BUILD) { try { toast('🔄 Є нова версія гри — оновлюю…'); } catch (e) {} setTimeout(() => location.reload(), 1500); } } catch (e) {} }, 60000);          // адреса Apps Script (таблиця)
 const FB = {"apiKey":"AIzaSyDePWs_XcksqmA2XAfi94u4xE_zVQJUTyA","authDomain":"valid-complex-494210-i3.firebaseapp.com","databaseURL":"https://valid-complex-494210-i3-default-rtdb.europe-west1.firebasedatabase.app","projectId":"valid-complex-494210-i3","storageBucket":"valid-complex-494210-i3.firebasestorage.app","messagingSenderId":"830130192536","appId":"1:830130192536:web:40c9929a94559d6e4310ed"};     // налаштування Firebase
 const ROOT = 'island/';
@@ -2196,6 +2196,7 @@ function renderPlayer() {
     $('#app').innerHTML = h;
     $('#nm').value = keepN; $('#fc').value = keepF;
     document.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { AVSEL = +b.dataset.av; document.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', +x.dataset.av === AVSEL)); });
+    document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { SKSEL = +b.dataset.sk; document.querySelectorAll('[data-sk]').forEach(x => x.classList.toggle('on', +x.dataset.sk === SKSEL)); });   // вибір скілу
     $('#join').onclick = async () => {
       const n = $('#nm').value.replace(/\s+/g, ' ').trim().slice(0, 22), f = $('#fc').value.trim().slice(0, 200);
       if (!n) { toast('Впиши нікнейм'); return; }
